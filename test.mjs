@@ -1,8 +1,10 @@
 import {readFileSync} from 'node:fs';
 import {analyzeStep} from './dist/analyzer.js';
 import {splitStep} from './dist/splitter.js';
-import {extractFlatFaces,faceDxf,chooseRepresentativeFace} from './dist/flat-face.js';
+import ClipperLib from 'clipper-lib';
+import {extractFlatFaces,faceDxf,offsetFaceHoles,chooseRepresentativeFace} from './dist/flat-face.js';
 import {detectPartType} from './dist/part-type.js';
+globalThis.ClipperLib=ClipperLib;
 const file=process.argv[2];
 if(!file) throw Error('Pass a STEP file path');
 const result=analyzeStep(readFileSync(file,'utf8'));
@@ -24,9 +26,33 @@ console.log(`PASS: ${result.rows.length} classified and independently split STEP
 const example=analyzeStep(readFileSync(new URL('./dist/sample/example-bent-tab.step',import.meta.url),'utf8'));
 if(example.rows.length!==1||example.rows[0].category!=='Bent sheet metal'||Math.abs(example.rows[0].thickness-.0625)>.0001)throw Error('Tutorial example classification changed');
 console.log('PASS: tutorial example is one 0.0625 in bent sheet tab.');
+const exampleSource=readFileSync(new URL('./dist/sample/example-bent-tab.step',import.meta.url),'utf8');
+const exampleFace=extractFlatFaces(exampleSource,example.rows)[0].selected;
+if(exampleFace.holes!==1)throw Error('Tutorial tab lost its closed bolt hole');
+const reducedExample=offsetFaceHoles(exampleFace,.005);
+const bounds=loop=>{const x=loop.map(p=>p[0]),y=loop.map(p=>p[1]);return [Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y)];};
+const before=bounds(exampleFace.loops[1]),after=bounds(reducedExample.loops[1]);
+if(before.some((dimension,i)=>Math.abs(dimension-after[i]-.005)>.0007)||reducedExample.loops[0]!==exampleFace.loops[0])throw Error('Example bolt hole was not reduced by 0.005 in across its diameter with outer profile unchanged');
+if((faceDxf(exampleFace,.005).match(/LWPOLYLINE/g)||[]).length!==2)throw Error('Reduced example DXF lost a closed contour');
+console.log(`PASS: example STEP bolt hole reduced by ${(before[0]-after[0]).toFixed(6)} × ${(before[1]-after[1]).toFixed(6)} in; outer profile unchanged.`);
 const faces=extractFlatFaces(readFileSync(file,'utf8'),result.rows);
 const missingFlat=result.rows.filter((row,i)=>row.category==='Flat sheet'&&!faces[i].selected);
 if(missingFlat.length)throw Error(`${missingFlat.length} flat sheet bodies have no closed planar face`);
+let reducedHoles=0;
+for(let i=0;i<faces.length;i++){
+  const face=faces[i].selected;
+  if(!face||result.rows[i].category==='Tube'||!face.holes)continue;
+  const reduced=offsetFaceHoles(face,.005);
+  if(reduced.loops.length!==face.loops.length||reduced.loops[0]!==face.loops[0])throw Error(`Body ${result.rows[i].index} lost its outer contour or a hole`);
+  const polygonArea=loop=>Math.abs(loop.reduce((sum,p,j)=>sum+p[0]*loop[(j+1)%loop.length][1]-loop[(j+1)%loop.length][0]*p[1],0))/2;
+  for(let j=1;j<face.loops.length;j++){
+    if(polygonArea(reduced.loops[j])>=polygonArea(face.loops[j]))throw Error(`Body ${result.rows[i].index} hole ${j} was not downsized`);
+    reducedHoles++;
+  }
+  if((faceDxf(face,.005).match(/LWPOLYLINE/g)||[]).length!==face.loops.length)throw Error(`Body ${result.rows[i].index} downsized DXF lost a closed contour`);
+}
+if(!reducedHoles)throw Error('No STEP holes were downsized');
+console.log(`PASS: ${reducedHoles} closed holes in the frame STEP were offset inward for a 0.005 in diameter reduction; all outer contours unchanged.`);
 const first=faces[0].selected,dxf=faceDxf(first);
 if(first.holes!==1||(dxf.match(/LWPOLYLINE/g)||[]).length!==2||!dxf.includes('$INSUNITS\r\n70\r\n1'))throw Error('First tab DXF lost its hole or inch units');
 console.log('PASS: 91 flat sheet faces extracted; first tab DXF has a closed outline and hole in inches.');
@@ -59,11 +85,15 @@ if(directLinkFile){
   const directFaces=extractFlatFaces(directSource,directResult.rows);
   if(directResult.rows.filter(row=>row.category==='Flat sheet').length!==64||directFaces.filter((face,i)=>directResult.rows[i].category==='Flat sheet'&&face.selected).length!==64)throw Error('Direct-linked flat-sheet export changed');
   if(directFaces.filter((face,i)=>directResult.rows[i].category==='Flat sheet'&&face.representative&&face.oppositeFaceId).length!==64)throw Error('A dynamic tab lacks a representative opposing broad face');
+  let directHoles=0;
   for(let i=0;i<directResult.rows.length;i++)if(directResult.rows[i].category==='Flat sheet'){
     const face=directFaces[i].selected,dxf=faceDxf(face);
     if((dxf.match(/LWPOLYLINE/g)||[]).length!==face.holes+1||!dxf.includes('$INSUNITS\r\n70\r\n1')||Math.abs(dxfArea(dxf)-face.area)>.0001)throw Error(`Body ${directResult.rows[i].index} DXF lost its face outline, cutout, area, or inch units`);
+    const reduced=offsetFaceHoles(face,.005);
+    if(reduced.loops[0]!==face.loops[0]||(faceDxf(face,.005).match(/LWPOLYLINE/g)||[]).length!==face.holes+1)throw Error(`Dynamic body ${directResult.rows[i].index} lost its cut profile or hole`);
+    directHoles+=face.holes;
   }
   const directTypes=directResult.rows.map((row,i)=>detectPartType(row,directFaces[i].selected));
   if(directTypes.filter(type=>type==='Tab').length!==44||directTypes.filter(type=>type==='Gusset / stringer').length!==20||directTypes.filter(type=>type==='Review').length!==4)throw Error('Direct-linked part type detection changed');
-  console.log('PASS: directly linked CAD group maps 68 STEP solids and 64 paired broad-face DXFs with closed outlines.');
+  console.log(`PASS: directly linked CAD group maps 68 STEP solids and 64 paired broad-face DXFs; ${directHoles} holes accept the 0.005 in reduction.`);
 }

@@ -122,7 +122,31 @@ export function extractFlatFaces(source,rows){
   });
 }
 
-export function faceDxf(face){
+// The input is a reduction across a hole's diameter. Each edge moves inward
+// by half that value, leaving a constant radial allowance for final reaming.
+export function offsetFaceHoles(face,diameterReduction=0){
+  if(!face?.loops?.length)throw Error('No planar outline for DXF');
+  if(!Number.isFinite(diameterReduction)||diameterReduction<0)throw Error('Hole diameter reduction must be zero or greater.');
+  if(!diameterReduction||face.loops.length===1)return face;
+  const clipper=globalThis.ClipperLib;
+  if(!clipper)throw Error('Hole offset library did not load.');
+  const scale=1e7,delta=-diameterReduction*scale/2;
+  const loops=[face.loops[0]];
+  for(let i=1;i<face.loops.length;i++){
+    const original=face.loops[i];
+    const path=original.map(([x,y])=>({X:Math.round(x*scale),Y:Math.round(y*scale)}));
+    const offset=new clipper.ClipperOffset(2,Math.max(1,Math.abs(delta)*.02));
+    offset.AddPath(path,clipper.JoinType.jtRound,clipper.EndType.etClosedPolygon);
+    const result=[];offset.Execute(result,delta);
+    if(result.length!==1||result[0].length<3||Math.abs(clipper.Clipper.Area(result[0]))>=Math.abs(clipper.Clipper.Area(path)))
+      throw Error(`Hole ${i} cannot be reduced by ${diameterReduction.toFixed(4)} in; inspect its shape or use a smaller allowance.`);
+    loops.push(result[0].map(({X,Y})=>[X/scale,Y/scale]));
+  }
+  return {...face,loops};
+}
+
+export function faceDxf(face,diameterReduction=0){
+  face=offsetFaceHoles(face,diameterReduction);
   if(!face?.loops?.length)throw Error('No planar outline for DXF');
   const all=face.loops.flat(),minX=Math.min(...all.map(p=>p[0])),minY=Math.min(...all.map(p=>p[1]));
   const out=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','1','0','ENDSEC','0','SECTION','2','ENTITIES'];
@@ -130,7 +154,8 @@ export function faceDxf(face){
   out.push('0','ENDSEC','0','EOF');return out.join('\r\n')+'\r\n';
 }
 
-export function faceSvg(face){
+export function faceSvg(face,diameterReduction=0){
+  face=offsetFaceHoles(face,diameterReduction);
   if(!face?.loops?.length)return '';
   const all=face.loops.flat(),minX=Math.min(...all.map(p=>p[0])),minY=Math.min(...all.map(p=>p[1])),maxX=Math.max(...all.map(p=>p[0])),maxY=Math.max(...all.map(p=>p[1]));
   const w=Math.max(maxX-minX,.01),h=Math.max(maxY-minY,.01),pad=Math.max(w,h)*.06;

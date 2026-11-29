@@ -7,6 +7,11 @@ const categories=['Flat sheet','Bent sheet metal','Tube','Review'];
 const fmt=n=>Number.isFinite(n)?n.toFixed(4).replace(/0+$/,'').replace(/\.$/,''):'—';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setStatus(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
+function holeReduction(){
+  const input=$('holeReduction'),value=Number(input.value);
+  if(input.value.trim()===''||!Number.isFinite(value)||value<0||value>.25)throw Error('Enter a hole diameter reduction from 0 to 0.250 in.');
+  return value;
+}
 function summary(){
   $('heroCount').textContent=rows.length;
   for(const [category,id] of [['Flat sheet','flatCount'],['Bent sheet metal','bentCount'],['Tube','tubeCount'],['Review','reviewCount']]) $(id).textContent=rows.filter(r=>r.category===category).length;
@@ -32,10 +37,12 @@ function renderDetail(){
   $('confidenceNote').textContent=r.confidence==='High'?'The form and thickness have analytic surface evidence. Verify the result in source CAD.':'The geometry or body identity needs manual review before using this item for purchasing.';
   const face=flatFaces.get(r.id)?.selected;
   const faceMatch=flatFaces.get(r.id);
-  $('facePreview').innerHTML=face?faceSvg(face):'<div class="face-empty">No closed planar face was found for this body.</div>';
+  let allowance=0,offsetError='';
+  try{allowance=holeReduction();$('facePreview').innerHTML=face?faceSvg(face,allowance):'<div class="face-empty">No closed planar face was found for this body.</div>';}
+  catch(error){offsetError=error.message;$('facePreview').innerHTML=face?faceSvg(face):'<div class="face-empty">No closed planar face was found for this body.</div>';}
   $('faceInfo').textContent=face?`${faceMatch?.representative?'Representative broad face':'Largest planar face · review'} · ${face.area.toFixed(3)} in² · ${face.holes} internal cutout${face.holes===1?'':'s'} · ${face.width.toFixed(3)} × ${face.height.toFixed(3)} in`:'No 2D face DXF available';
-  $('faceWarning').textContent=r.category==='Flat sheet'&&!faceMatch?.representative?'No matching broad face pair was found. This largest face is a review candidate; confirm its outline in CAD before cutting.':r.category==='Flat sheet'?'Largest face of the strongest opposing broad-face pair. Compare with source CAD before cutting.':r.category==='Bent sheet metal'?'This is one face of a bent part, not an unfolded blank. Review in CAD before quoting.':r.category==='Tube'?'Tube cross sections are excluded from the flat-face ZIP. Use the tube STEP for fabrication.':'Classification needs review. Confirm this face represents the intended tab before quoting.';
-  $('downloadFace').disabled=!face||r.category==='Tube';
+  $('faceWarning').textContent=offsetError|| (r.category==='Flat sheet'&&!faceMatch?.representative?'No matching broad face pair was found. This largest face is a review candidate; confirm its outline in CAD before cutting.':r.category==='Flat sheet'?'Largest face of the strongest opposing broad-face pair. Compare with source CAD before cutting.':r.category==='Bent sheet metal'?'This is one face of a bent part, not an unfolded blank. Review in CAD before quoting.':r.category==='Tube'?'Tube cross sections are excluded from the flat-face ZIP. Use the tube STEP for fabrication.':'Classification needs review. Confirm this face represents the intended tab before quoting.');
+  $('downloadFace').disabled=!face||r.category==='Tube'||!!offsetError;
 }
 function showViewer(){
   const row=rows.find(r=>r.index===selected);if(!row||!viewer)return;
@@ -81,16 +88,16 @@ async function exportFaceZip(){
   if(!rows.length)return setStatus('Load a STEP file before exporting.',true);
   const button=$('exportFaces');button.disabled=true;button.textContent='Preparing face DXFs…';
   try{
-    const zip=new JSZip(),index=[],skipped=[];
+    const reduction=holeReduction(),zip=new JSZip(),index=[],skipped=[];
     for(const row of rows){const faceMatch=flatFaces.get(row.id),face=faceMatch?.selected;
       if(row.category==='Tube'||!face){skipped.push([row.index,row.name,row.category,row.category==='Tube'?'Tube profile is not a flat sheet blank':'No closed planar face found']);continue;}
       const path=`${faceFolder(row,faceMatch)}/${faceFileName(row)}`;
-      zip.file(path,faceDxf(face));
-      index.push([row.index,row.name,row.category,row.partType,Number.isFinite(row.thickness)?row.thickness.toFixed(4):'',face.faceId,faceMatch.representative?'paired broad faces':'largest planar face; review',faceMatch.oppositeFaceId||'',face.area.toFixed(4),face.holes,path,row.category==='Flat sheet'&&faceMatch.representative?'Check outline and part type':'CAD REVIEW: face may not represent a complete flat blank']);
+      try{zip.file(path,faceDxf(face,reduction));}catch(error){throw Error(`Body ${row.index}: ${error.message}`);}
+      index.push([row.index,row.name,row.category,row.partType,Number.isFinite(row.thickness)?row.thickness.toFixed(4):'',face.faceId,faceMatch.representative?'paired broad faces':'largest planar face; review',faceMatch.oppositeFaceId||'',face.area.toFixed(4),face.holes,reduction.toFixed(4),path,row.category==='Flat sheet'&&faceMatch.representative?'Check outline and part type':'CAD REVIEW: face may not represent a complete flat blank']);
     }
-    zip.file('face-index.csv',[['body number','source name','category','part type','stock thickness in','STEP face ID','selection basis','opposite STEP face ID','face area sq in','internal cutouts','DXF path','review note'],...index].map(line=>line.map(csvCell).join(',')).join('\r\n'));
+    zip.file('face-index.csv',[['body number','source name','category','part type','stock thickness in','STEP face ID','selection basis','opposite STEP face ID','face area sq in','internal cutouts','hole diameter reduction in','DXF path','review note'],...index].map(line=>line.map(csvCell).join(',')).join('\r\n'));
     zip.file('not-exported.csv',[['body number','source name','category','reason'],...skipped].map(line=>line.map(csvCell).join(',')).join('\r\n'));
-    zip.file('README.txt',`${sourceName}\n${index.length} planar-face DXFs in inches. Each DXF contains only closed outlines from the selected planar face of a body, including internal cutouts. Curved STEP edges are sampled to within about 0.0005 in.\n\nFor sheet bodies, the chosen face is the larger side of the strongest parallel broad-face pair. If no such pair is found, the largest planar face is exported to Review-Required and marked for CAD review in face-index.csv. The index also records part type: an internal cutout suggests a tab, while no cutout suggests a gusset or stringer. This guess can be manually corrected in the workspace. Flat-Sheet folders are candidate laser-cut outlines. Review-Required also contains faces from bent or unclassified bodies; these are individual faces, not unfolded blanks. Tube bodies are listed in not-exported.csv because an end face is not a sheet blank.\n\nCompare every DXF with source CAD and confirm material, thickness, dimensions, bend allowances, and intended cope before ordering.\n`);
+    zip.file('README.txt',`${sourceName}\n${index.length} planar-face DXFs in inches. Each DXF contains only closed outlines from the selected planar face of a body, including internal cutouts. Curved STEP edges are sampled to within about 0.0005 in.\n\nHole diameter reduction: ${reduction.toFixed(4)} in. Every closed internal contour is offset inward by ${((reduction/2)).toFixed(4)} in, leaving stock for reaming. Outer contours are unchanged. STEP files retain original geometry. Confirm the cut size and reaming allowance with your cutting vendor and inspect small or noncircular holes.\n\nFor sheet bodies, the chosen face is the larger side of the strongest parallel broad-face pair. If no such pair is found, the largest planar face is exported to Review-Required and marked for CAD review in face-index.csv. The index also records part type: an internal cutout suggests a tab, while no cutout suggests a gusset or stringer. This guess can be manually corrected in the workspace. Flat-Sheet folders are candidate laser-cut outlines. Review-Required also contains faces from bent or unclassified bodies; these are individual faces, not unfolded blanks. Tube bodies are listed in not-exported.csv because an end face is not a sheet blank.\n\nCompare every DXF with source CAD and confirm material, thickness, dimensions, bend allowances, and intended cope before ordering.\n`);
     if(!index.length)throw Error('No eligible planar faces found.');
     setStatus(`Compressing ${index.length} planar-face DXFs…`);
     downloadBlob(`${baseName()}-flat-faces-dxf.zip`,await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}}));
@@ -120,7 +127,8 @@ $('exportBodies').addEventListener('click',()=>download(`${baseName()}-body-inve
 $('exportGroups').addEventListener('click',()=>download(`${baseName()}-stock-groups.csv`,['category','thickness in','outside diameter in','body count','body numbers'],groupData().map(g=>[g.category,g.thickness,g.outside,g.ids.length,g.ids.join('; ')])));
 $('exportZip').addEventListener('click',exportZip);
 $('exportFaces').addEventListener('click',exportFaceZip);
-$('downloadFace').addEventListener('click',()=>{const row=rows.find(r=>r.index===selected),face=flatFaces.get(row?.id)?.selected;if(row&&face&&row.category!=='Tube')downloadBlob(faceFileName(row),new Blob([faceDxf(face)],{type:'application/dxf'}));});
+$('holeReduction').addEventListener('input',renderDetail);
+$('downloadFace').addEventListener('click',()=>{const row=rows.find(r=>r.index===selected),face=flatFaces.get(row?.id)?.selected;if(row&&face&&row.category!=='Tube')try{downloadBlob(faceFileName(row),new Blob([faceDxf(face,holeReduction())],{type:'application/dxf'}));}catch(error){setStatus(`Face DXF export failed: ${error.message}`,true);}});
 $('viewSolo').addEventListener('click',()=>{viewMode='solo';showViewer();});
 $('viewAssembly').addEventListener('click',()=>{viewMode='assembly';showViewer();});
 $('viewFit').addEventListener('click',()=>viewer?.fit());

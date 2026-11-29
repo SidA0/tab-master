@@ -96,6 +96,12 @@ main { max-width: 1380px; }
 .text-action, .inline-button, .inline-action, td button, .small-actions button { color: var(--orange); font-size: 14px; }
 button:disabled { opacity: .45; transform: none !important; }
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea, #repo-url, .sidebar-search input { background: var(--studio-input); color: var(--ink); border: 1px solid #4a626b; border-radius: 6px; }
+.hole-control { background: var(--panel); border-color: var(--line); }
+.hole-control label { color: var(--ink); }
+.hole-control label span, .hole-control p { color: var(--muted); }
+.hole-control p { font-size: 13px; }
+.hole-input { background: transparent; border: 0; padding: 0; }
+.hole-input input { min-height: 44px; }
 input::placeholder, textarea::placeholder { color: #849ba3; }
 input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--orange); }
 label, .field-grid label, .bend-fields label { color: #d4dfe0; }
