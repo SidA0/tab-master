@@ -2,6 +2,8 @@
 
 Browser-local STEP AP214 classifier for FSAE frame tabs. Import a multi-body STEP file, inspect and correct each body's classification and thickness, view each solid alone or in its original assembly position, then export body and grouped stock CSVs, a ZIP of independent STEP solids, or a ZIP of 2D flat-face DXFs sorted by form and stock thickness. The source file stays on your device.
 
+The numbered assembly drawing keeps every body in its source CAD coordinates. Assign each body a unique part number, then download a paginated SVG drawing ZIP and its `part-index.csv`. Each sheet shows 12 numbered locations with the rest of the bodies as gray context. The drawing list, inventory, STEP and DXF filenames, and CSV indexes show both the editable part number (`P`) and immutable source body number (`S`). Click a drawing balloon to inspect that body in the interactive 3D assembly viewer. Both views open from +X, +Y, +Z with Z up and a right-handed camera; the SVG outlines are projected body envelopes, so verify the actual geometry and any left/right naming in CAD.
+
 The Tutorial page includes one bent seat-pan tab from the example STEP and an interactive 3D preview. The workspace can load that example directly, so the import, review, and export flow can be tried without another file.
 
 ## Local run

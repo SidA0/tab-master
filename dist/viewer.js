@@ -5,6 +5,7 @@ export function createCadViewer(element) {
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#eef3f6');
   const camera=new THREE.PerspectiveCamera(38,1,.001,100000);
+  camera.up.set(0,0,1);
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -53,7 +54,7 @@ export function createCadViewer(element) {
     const span=Math.max(size.length(),.1),radius=Math.max(size.x,size.y,size.z,.1);
     camera.near=Math.max(span/10000,.001);camera.far=Math.max(span*100,100);camera.updateProjectionMatrix();
     const distance=radius/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*1.7;
-    camera.position.copy(center).add(new THREE.Vector3(distance*.9,distance*.7,distance));
+    camera.position.copy(center).add(new THREE.Vector3(1,1,1).normalize().multiplyScalar(distance*1.5));
     controls.target.copy(center);controls.update();render();
   }
   function fit(){

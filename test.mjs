@@ -4,7 +4,23 @@ import {splitStep} from './dist/splitter.js';
 import ClipperLib from 'clipper-lib';
 import {extractFlatFaces,faceDxf,offsetFaceHoles,chooseRepresentativeFace} from './dist/flat-face.js';
 import {detectPartType} from './dist/part-type.js';
+import {drawingCamera,buildAssemblyGeometry,assemblyDrawingSvg,validatePartNumbers} from './dist/assembly-drawing.js';
 globalThis.ClipperLib=ClipperLib;
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot3=(a,b)=>a.reduce((sum,value,i)=>sum+value*b[i],0);
+if(dot3(cross(drawingCamera.right,drawingCamera.up),drawingCamera.toward)<.999999||drawingCamera.right[0]>=0||drawingCamera.right[1]<=0)throw Error('Assembly drawing camera is reflected or does not view from +X,+Y,+Z');
+const syntheticMeshes=[
+  {attributes:{position:{array:[-2,-1,0,-1,-1,0,-1,0,0,-2,0,0,-2,-1,1,-1,-1,1,-1,0,1,-2,0,1]}}},
+  {attributes:{position:{array:[1,-1,0,2,-1,0,2,0,0,1,0,0,1,-1,1,2,-1,1,2,0,1,1,0,1]}}}
+];
+const syntheticGeometry=buildAssemblyGeometry(syntheticMeshes,[{solidId:101},{solidId:202}]);
+const syntheticRows=[{id:101,index:1,partNumber:12,name:'Left tab'},{id:202,index:2,partNumber:22,name:'Right tab'}];
+const drawing=assemblyDrawingSvg(syntheticRows,syntheticGeometry,'camera-test.step');
+if(!drawing.includes('data-camera="right-handed +X,+Y,+Z"')||!drawing.includes('data-callouts="2"')||!drawing.includes('Inspect part 12, source body 1')||syntheticGeometry.bodies[0].center[0]===syntheticGeometry.bodies[1].center[0])throw Error('Numbered drawing lost its CAD anchors, source mapping, or camera marker');
+if(syntheticGeometry.bodies[0].center[0]<syntheticGeometry.bodies[1].center[0])throw Error('Screen-right is reversed; corrected camera must project +Y-X');
+syntheticRows[0].partNumber=22;if(!(()=>{try{validatePartNumbers(syntheticRows);return false;}catch{return true;}})())throw Error('Duplicate part numbers were accepted');
+syntheticRows[0].partNumber=12;
+console.log('PASS: right-handed +X,+Y,+Z camera, body-to-balloon mapping, and duplicate-number guard.');
 const file=process.argv[2];
 if(!file) throw Error('Pass a STEP file path');
 const result=analyzeStep(readFileSync(file,'utf8'));
