@@ -6,7 +6,7 @@ import {inspection,localHeat,queueNames,matchesQueue} from './inspection.js';
 
 const htmlList=a=>a.map(s=>'<option>'+esc(s)+'</option>').join('');
 const counts=items=>items.reduce((s,r)=>s+(r.occurrences||1),0);
-const reviewNames=['Receiving.pdf','Locations.pdf','Inspection.pdf','Comparison.pdf','Assembly.csv','Geometry.csv','Holes.csv','Quote-lines.csv','Costs.csv','Parts.csv','Profiles.csv','Readme.txt'];
+const reviewNames=['Receiving.pdf','Locations.pdf','Inspection.pdf','Comparison.pdf','Bent-review.zip','Bent-review.csv','Bend-DFM.csv','Assembly.csv','Geometry.csv','Holes.csv','Quote-lines.csv','Costs.csv','Parts.csv','Profiles.csv','Readme.txt'];
 const say=(msg,bad=false)=>{$('orderStatus').textContent=msg;$('orderStatus').classList.toggle('bad',bad);};
 const when=fn=>async(...args)=>{try{await fn(...args);}catch(err){say(err.message,true);}};
 function amount(){
@@ -61,6 +61,7 @@ export async function setupDesk(load,syncMaterials){
     controls('[data-panel]',b=>b.setAttribute('aria-pressed',String(b.dataset.panel===active)));
     $('costPane').hidden=!pricing;$('deskBlank').hidden=!!job||pricing;$('reviewPane').hidden=pricing||!job;
     $('measureFields').hidden=active!=='receive';
+    $('bendHelp').hidden=active!=='bends';
     if(!pricing&&job)filterRows();
   }
   function recalc(){
@@ -104,6 +105,7 @@ export async function setupDesk(load,syncMaterials){
     const q=$('orderSearch').value.trim().toLowerCase(),long=$('measL').valueAsNumber,short=$('measW').valueAsNumber,holes=$('measH').valueAsNumber;
     let list=job.rows.filter(r=>{
       const b=byKey.get(r.order);
+      if(active==='bends'&&r.type!=='Bent')return false;
       if(receiving&&(!b||r.decision==='Hold'&&!$('receiveHeld').checked&&!['Hold','Heat review','Vendor warnings'].includes(filter)))return false;
       if(filter&&!matchesQueue(filter,r)&&![r.role,r.type,r.decision,r.flag?'Vendor warnings':'',b?.hot?'Heat review':''].includes(filter))return false;
       if(stock&&num(b?.stock??r.thickness)!==stock)return false;
@@ -190,6 +192,7 @@ export async function setupDesk(load,syncMaterials){
     if(m?.minEdge!=null)notes.push('Minimum wall '+num(m.minEdge,5)+' in'+(m.minBridge!=null?' · bridge '+num(m.minBridge,5)+' in':'')+'.');
     const decision=key=>{
       const d=r.dfm[key];
+      if(r.type==='Bent')return '<details class="bend-checklist" open><summary>'+rules[key].name+' · forming review</summary><p><a href="'+esc(rules[key].source)+'" target="_blank" rel="noopener">Supplier tooling reference ↗</a></p><div class="desk-scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>'+d.checks.map(c=>'<tr><th scope="row">'+esc(c.name)+'</th><td class="'+(c.state==='Pass'?'released':'held')+'">'+esc(c.state)+'</td></tr><tr><td colspan="2">'+esc(c.detail)+'</td></tr>').join('')+'</tbody></table></div></details>';
       return '<details><summary>'+rules[key].name+' · '+(d.canQuote?'Screen passed':'Review')+'</summary><p>'+esc([...new Set([...d.blocks,...d.notes])].join(' ')||'No geometry flags at this stock.')+'</p></details>';
     };
     $('orderNotes').innerHTML='<p class="body-caption">'+esc(r.group)+' · '+esc(r.name)+' · #'+r.id+'</p>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+decision('scs')+decision('osh');
@@ -289,7 +292,7 @@ export async function setupDesk(load,syncMaterials){
     if(checked())say(changed()?'Current overlays and saved prices refer to the original job. Run a new check to change the cut.':'Using the checked allowance.',changed());
   });
   $('heatHold').onchange=recalc;$('plan').onchange=packageInfo;
-  controls('[data-panel]',b=>b.onclick=()=>{active=b.dataset.panel;renderPanel();});
+  controls('[data-panel]',b=>b.onclick=()=>{active=b.dataset.panel;if(active==='bends'){clear();selected=null;}renderPanel();});
   controls('[data-view]',b=>b.onclick=()=>{view=b.dataset.view;detail();});
   $('deskZoom').onclick=()=>viewer?.focusSelected();
   $('deskExpand').onclick=()=>{
@@ -309,6 +312,10 @@ export async function setupDesk(load,syncMaterials){
   $('reviewCSV').onclick=()=>save('tab-decisions.csv',csv([
     ['Part','Drawing','Material','CAD in','Stock in','Form','Role','Process','Decision','Geometry issues','SCS limits','OSH limits','OSH heat','Manual hold','Received','Notes','Opening reduction in','Source ID','X in','Y in','Z in'],
     ...job.rows.map(r=>[pid(r.index),r.order,r.material,r.thickness,byKey.get(r.order)?.stock,r.type,r.role,r.dfm.process,r.decision,r.dfm.issues.join(' | '),r.dfm.scs.blocks.join(' | '),r.dfm.osh.blocks.join(' | '),r.flag?.heat,r.manualHold?'Yes':'No',r.received||0,r.note,r.reduction,r.id,...(r.positions[0]||[])])]));
+  $('bendCSV').onclick=()=>save('current-bend-dfm.csv',csv([
+    ['Part','Source ID','Material','CAD thickness in','Supplier','Check','Result','Detail','Formed STEP hole reduction in'],
+    ...job.rows.filter(r=>r.type==='Bent').flatMap(r=>['scs','osh'].flatMap(key=>r.dfm[key].checks.map(c=>[pid(r.index),r.id,r.material,r.thickness,rules[key].name,c.name,c.state,c.detail,0])))
+  ]));
   $('savePacket').onclick=when(async()=>{
     if(!zip||!checked())return;
     zip.file('review.json',JSON.stringify(reviewRecord(job)));

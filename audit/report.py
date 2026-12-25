@@ -4,7 +4,8 @@ from pathlib import Path
 from collections import Counter,defaultdict
 from geometry import load_mesh,loadbrep,IN,mesh
 from profiles import read_dxf,aligned
-from features import metrics,bends
+from features import metrics
+from bend_features import measure_bends
 from shapely import Polygon
 import shapely as sh
 import numpy as np
@@ -76,7 +77,11 @@ def build(root):
                 row['thickness']=p['t']
                 row['role']='Tab' if p['holes'] else 'Unpierced face'
                 row['sections']=[dict(thickness=q['t'],area=q['area'],axis=q['n'],step=q['error']) for q in z['pairs'][:4]]
-                if tp=='Bent':row['bends']=bends(loadbrep(root/f'{eid}.brep'),z,p['t'])
+                if tp=='Bent':
+                    row['bends']=measure_bends(loadbrep(root/f'{eid}.brep'),z,p['t'],rules,reduction)
+                    row['bendReduction']=reduction
+                    feedback=read(root,'bend-review') if (root/'bend-review.json').exists() else {}
+                    row['bendFeedback']=feedback.get(str(i),'')
         rows.append(row)
     job=dict(format='tab-master/1',file=src['file'],sha256=src['sha256'],sourceCount=len(src['catalog']),placements=placements,
         occurrences=src['occurrences'],surfaces=src['surfaces'],unrepresented=src['unrepresented'],rows=rows,orders=orders,

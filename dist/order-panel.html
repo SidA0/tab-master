@@ -20,11 +20,12 @@
 </details>
 <nav class="desk-tabs" aria-label="Order tools">
   <button data-panel="checks" aria-pressed="true">DFM &amp; geometry</button>
+  <button data-panel="bends" aria-pressed="false">Bent-tab DFM</button>
   <button data-panel="receive" aria-pressed="false">Identify parts</button>
   <button data-panel="cost" aria-pressed="false">Compare quotes</button>
 </nav>
 <div id="deskBlank" class="desk-blank">
-  <div><span class="kicker">Method / projected outline</span><h2>Keep the full gusset</h2><p>The outer cut includes the widest section through the thickness. Closed openings move inward by half the diameter allowance. A pierced tab with a coped edge stays on hold.</p><p>Vendor ZIPs require a verified solid check. Use the quote calculator with or without a job.</p></div>
+  <div><span class="kicker">Method / projected outline</span><h2>Keep the full tab</h2><p>Tabs and gussets use the widest section through the thickness, including coped edges. Closed openings move inward by half the diameter allowance. Extra stock at a cope may need fitting to the frame tube.</p><p>Vendor ZIPs require a verified solid check. Bent STEP files are available separately for forming review.</p></div>
   <svg viewBox="0 0 465 196" role="img" aria-label="Section diagram of a tube cope and the additional material in a full-width blank">
     <defs><pattern id="areaHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path stroke="#e7a16a" stroke-width="2" d="M1 0V8"/></pattern></defs>
     <path d="M46 49H388Q333 86 313 126H46Z" fill="#325764" stroke="#a1c8d5" stroke-width="1.4"/>
@@ -35,6 +36,7 @@
   </svg>
 </div>
 <section id="reviewPane" hidden>
+  <div id="bendHelp" class="desk-note" hidden><p>Forming review uses the original bent solid. Inspect each supplier checklist below the CAD view. The separate bent STEP download retains nominal holes. A verified unfold, reaming allowance, refold comparison and tooling check are required before release.</p><button class="secondary" id="bendCSV">Download current bend checks</button></div>
   <div id="routeStats" class="desk-counts"></div>
   <details class="desk-help audit-coverage" id="auditCoverage"><summary>Solid checks, stock differences and review queues</summary><div id="inspectionOverview"></div></details>
   <div class="desk-controls" id="reviewControls">

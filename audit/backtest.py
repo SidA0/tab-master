@@ -118,7 +118,8 @@ def verify(root,r,p,props,filename,local,reduction):
             interiorGeometry=shadow.buffer(-LIMIT,quad_segs=8).difference(allowed.buffer(LIMIT,quad_segs=8))
             if not interiorGeometry.is_empty:
                 interior=(section(interiorGeometry).extrude(t)-m).volume()
-        if target:issues.append('Coped edge on a pierced tab')
+        # The full outer silhouette is an intentional machining blank for both
+        # pierced tabs and gussets. Only external edge feathering is allowed.
         if ledge>LIMIT**2 or interior>1e-9:issues.append('Non-edge material difference')
     if not props['valid']:issues.append('Source solid failed B-rep validation')
     if not all(np.isfinite(x) for x in [delta,herr,added,missing,outside,rim,interior]):issues.append('Invalid measurement')
@@ -156,6 +157,8 @@ def groups(root,data,geo,reduction):
             fails.append(dict(index=i,passed=False,issues=['Generation failed. '+str(err)]))
     return cuts,fails
 def main():
+    reuse='--reuse-dxf' in sys.argv
+    if reuse:sys.argv.remove('--reuse-dxf')
     root=Path(sys.argv[1])
     red=float(sys.argv[2]) if len(sys.argv)>2 else .005
     data=json.loads((root/'source.json').read_text());props=json.loads((root/'solids.json').read_text())
@@ -169,7 +172,8 @@ def main():
     orders=[];tasks=[]
     for b in cuts:
         path=dest/(b['key']+'.dxf')
-        save_dxf(path,b['geom'],b['circles'])
+        if not reuse:save_dxf(path,b['geom'],b['circles'])
+        elif not path.is_file():raise ValueError('Missing saved DXF '+str(path))
         orders.append(dict(key=b['key'],t=b['t'],members=list(b['members']),sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
         for i,m in b['members'].items():
             r=raw[i];eid=str(r['id'])

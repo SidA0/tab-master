@@ -129,7 +129,7 @@ export async function readJob(file,rules){
         c.measurement?.length!==c.holeCount||c.measurement.some(m=>!(m.offsetError<=job.limit&&Math.abs(m.measuredReduction-job.reduction)<=job.limit))||
         !['Both','SendCutSend','OSH Cut'].includes(b.release)||!b.stock||c.issues.length||!r.valid||!r.matched||r.scope!=='primary'||r.type!=='Flat'||r.reduction!==job.reduction||
         !(Math.abs(r.thickness-b.t)<=.0000005&&Math.abs(r.thickness-b.stock)<=.0005001&&c.dxfToAssembly?.length===r.occurrences)||
-        !(c.outlineError<=job.limit&&c.holeError<=job.limit&&c.uncoveredIn2<=1e-12&&c.uncoveredIn3<=1e-10)||c.holeCount&&c.feathered)
+        !(c.outlineError<=job.limit&&c.holeError<=job.limit&&c.uncoveredIn2<=1e-12&&c.uncoveredIn3<=1e-10&&c.interiorIn3<=1e-9&&c.terraceIn2<=job.limit**2))
         throw Error('CAD verification failed for '+b.key);
     }
   }
@@ -162,10 +162,11 @@ export function validateQuotes(prices,orders){
   const low=b=>!['severe','extreme'].includes(prices.warnings[b.key]?.heat);
   const groups={scsShared:shared,oshShared:shared,oshAll:both,oshOnly:exclusive,
     oshReduced:b=>exclusive(b)&&low(b),oshLowAll:b=>both(b)&&low(b)};
+  if(prices.sets?.scsReduced||orders.some(b=>shared(b)&&!low(b)))groups.scsReduced=b=>shared(b)&&low(b);
   const mismatch=()=>{throw Error('Quote does not match verified drawings.');};
   if(!prices.sets||!prices.warnings||Object.keys(prices.sets).length!==Object.keys(groups).length)mismatch();
   for(const [name,filter] of Object.entries(groups)){
-    const set=prices.sets[name],scs=name==='scsShared';
+    const set=prices.sets[name],scs=name.startsWith('scs');
     if(!set||set.vendor!==(scs?'SendCutSend':'OSH Cut')||!set.url?.startsWith(scs?'https://app.sendcutsend.com/':'https://app.oshcut.com/'))mismatch();
     const expected=new Map(orders.filter(filter).map(b=>[b.key,b]));
     let total=0,units=0;

@@ -2,6 +2,8 @@ import {esc,num} from './order-model.js';
 
 export const localHeat=r=>r.metrics?.features?.osh?.heatReview||r.metrics?.features?.scs?.heatReview;
 const lists={
+  'Coped tab blanks':r=>r.type==='Flat'&&r.check?.holeCount>0&&r.check?.feathered,
+  'Bending review':r=>r.type==='Bent',
   'Geometry holds':r=>r.type==='Flat'&&r.check?.passed===false,
   'No matching stock':r=>['Flat','Bent'].includes(r.type)&&r.material==='4130 steel'&&!r.dfm.scs.stock&&!r.dfm.osh.stock,
   'Gauge rounding':r=>[r.dfm.osh.stock,r.dfm.scs.stock].some(t=>t&&Math.abs(t-r.thickness)>.000001),
@@ -38,7 +40,7 @@ export function inspection(job,byKey){
       metric('Missing over limit',checks.filter(r=>r.check.uncoveredIn3>1e-10).length+' bodies')+
       metric('Boundary points',points?points.toLocaleString('en-US'):'—'))+
     '</dl><p>'+(job.preview?'The browser compares projected profiles with stock limits. Only a checked job has independent DXF readback and placement measurements.':
-      'The geometry test reopens the cut, extrudes it at CAD thickness, then checks both broad faces and the full solid. Only the opening allowance and outer feathering on an unpierced gusset are allowed.')+'</p>'+
+      'The geometry test reopens the cut, extrudes it at CAD thickness, then checks both broad faces and the full solid. Only the opening allowance and outer edge feathering on tabs or gussets are allowed. Coped blanks retain extra stock for fitting.')+'</p>'+
     (job.preview?'':'<p>'+refs+' reference placements and '+(job.surfaces?.length||0)+' surface models are outside the cut list. '+(missing.length?'Products without a solid representation include '+esc(missing.slice(0,5).join(', '))+'. ':'')+'Assembly.csv maps every solid placement.</p>'+
       '<p>Of '+quoteable.length+' eligible drawings, '+local.length+' warrant a local heat check. '+(job.quotes?'OSH Cut flagged '+warned.length+' drawings, including '+high.length+' severe or extreme.':'Supplier heat feedback is unavailable.')+' The local screen checks thin sections and tip geometry. It does not predict cutting temperature.</p>')+
     '<div class="desk-controls inspection-links">'+queueNames.map(name=>{

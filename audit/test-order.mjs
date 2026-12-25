@@ -21,11 +21,18 @@ assert.deepEqual(measureBox([[0,0],[2,0],[2,3],[0,3]]),[2,3]);
 assert.ok(scene.meshes.length>=job.rows.length);
 assert.equal(job.rows.length,255);
 assert.equal(job.orders.length,103);
-assert.equal(count(byKey,'split'),job.quotes?76:88);
-assert.equal(count(byKey,'scs'),37);
+const heatQty=job.orders.filter(b=>['severe','extreme'].includes(job.quotes?.warnings?.[b.key]?.heat)).reduce((n,b)=>n+b.qty,0);
+const heatShared=job.orders.filter(b=>b.release==='Both'&&['severe','extreme'].includes(job.quotes?.warnings?.[b.key]?.heat)).reduce((n,b)=>n+b.qty,0);
+assert.equal(count(byKey,'split'),170-heatQty);
+assert.equal(count(byKey,'scs'),75-heatShared);
 assert.equal(count(byKey,'osh'),count(byKey,'split'));
-assert.equal(count(byKey,'common'),37);
-assert.equal(count(decisions(job,rules,false).byKey,'split'),88);
+assert.equal(count(byKey,'common'),75-heatShared);
+assert.equal(count(decisions(job,rules,false).byKey,'split'),170);
+assert.equal(job.rows.filter(r=>r.check?.passed&&r.check.holeCount&&r.check.feathered).length,88);
+assert.ok(zip.file('Bent-review.zip'));
+const bends=await JSZip.loadAsync(await zip.file('Bent-review.zip').async('uint8array'));
+assert.equal(Object.keys(bends.files).filter(k=>k.endsWith('.step')).length,30);
+assert.match(await bends.file('READ-ME.txt').async('string'),/NOT been undersized/);
 if(job.quotes){
   for (const change of [
     q=>q.sets.scsShared.rows[0].total+=.01,
@@ -43,7 +50,7 @@ if(job.quotes){
 }
 const held=byKey.get(planCuts(byKey,'common')[0].b.key);
 held.rows[0].material='Other';
-assert.equal(count(decisions(job,rules,true).byKey,'scs'),37-held.qty);
+assert.equal(count(decisions(job,rules,true).byKey,'scs'),75-heatShared-held.qty);
 const source=await zip.file('job.json').async('string');
 const altered=async (change,match)=>{
   const j=JSON.parse(source);
@@ -58,5 +65,7 @@ await altered((b,r)=>r.positions[0][0]*=-1,/placement/);
 await altered(b=>b.stock=.01,/filename/);
 await altered((b,r)=>r.check.uncoveredIn3=.01,/CAD verification/);
 await altered((b,r)=>r.check.planeError=.001,/CAD verification/);
+await altered((b,r)=>r.check.interiorIn3=.01,/CAD verification/);
+await altered((b,r)=>r.check.terraceIn2=.01,/CAD verification/);
 await altered((b,r,z)=>z.file('audit/'+b.key+'.dxf','changed'),/DXF missing or changed/);
 console.log('PASS standard job, material hold, split routes, trade, rejected bad quantity, geometry and DXF');

@@ -23,7 +23,7 @@ def plan(job):
             if not b['stock'] or any(r['scope']!='primary' or not r['check']['passed'] or r['dfm']['release']!=b['release'] or not r['matched'] or r['material']!='4130 steel' or not r['valid'] for r in group):raise ValueError('Invalid release '+b['key'])
             for r in group:
                 chk=r['check']
-                if chk['outlineError']>job['limit'] or chk['holeError']>job['limit'] or chk['uncoveredIn2']>1e-12 or chk['uncoveredIn3']>1e-10 or (chk['holeCount'] and chk['feathered']):raise ValueError('Geometry gate failed '+b['key'])
+                if chk['outlineError']>job['limit'] or chk['holeError']>job['limit'] or chk['uncoveredIn2']>1e-12 or chk['uncoveredIn3']>1e-10 or chk['interiorIn3']>1e-9 or chk['terraceIn2']>job['limit']**2:raise ValueError('Geometry gate failed '+b['key'])
         yield b,group
 def bodyrow(r):
     loc=r['positions'][0]
@@ -33,9 +33,32 @@ def stock_labels(job):
     for b,g in plan(job):
         x=g[0];m=x['metrics']
         yield dict(profile=b['key'],dxf=b['filename'],quantity=b['qty'],quote_route=b['release'],vendor_screen=b['process'],stock_in=b['stock'],cad_in=b['t'],material=x['material'],role=x['role'],width_in=m['width'],length_in=m['length'],openings=m['pierces']-1,source_ids=' '.join(f"P{r['index']:03}" for r in g),turn_over=' '.join(f"P{r['index']:03}" for r in g if r['check']['flipped']),sha256=b['sha256'])
+
+def bent_review(root,dest,job):
+    """Original formed solids for supplier review, never mixed with laser-ready DXFs."""
+    rows=[r for r in job['rows'] if r['type']=='Bent']
+    if not rows:return
+    feedback=read(root,'bend-review') if (root/'bend-review.json').exists() else {}
+    records=[]
+    for r in rows:
+        file=f"P{r['index']:03}-BENT-REVIEW.step"
+        data=(root/'source'/f"{r['id']}.step").read_bytes()
+        record=dict(part=f"P{r['index']:03}",file=file,quantity=r['occurrences'],material=r['material'],cad_in=r['thickness'],scope=r['scope'],status='Forming review required',hole_allowance_applied_in=0,
+            SCS_blocks=' | '.join(r['dfm']['scs']['blocks']),OSH_blocks=' | '.join(r['dfm']['osh']['blocks']),
+            bend_angles_deg=' | '.join(str(round(b['angle'],4)) for b in r.get('bends',[])),bend_radii_in=' | '.join(str(round(b['radius'],6)) for b in r.get('bends',[])),
+            supplier_feedback=feedback.get(str(r['index']),''),sha256=hashlib.sha256(data).hexdigest())
+        records.append(record)
+    csvfile(dest/'Bent-review.csv',records)
+    csvfile(dest/'Bend-DFM.csv',[dict(part=f"P{r['index']:03}",supplier=code,**check) for r in rows for code in ['scs','osh'] for check in r['dfm'][code].get('checks',[])])
+    with zipfile.ZipFile(dest/'Bent-review.zip','w',zipfile.ZIP_DEFLATED) as z:
+        z.write(dest/'Bent-review.csv','Bent-review.csv')
+        z.write(dest/'Bend-DFM.csv','Bend-DFM.csv')
+        z.writestr('READ-ME.txt','FORMING REVIEW ONLY\nOriginal formed STEP solids, in their product-local coordinates. Use the P number in Locations.pdf or the website to locate each part.\nThese are not developed blanks or approved manufacturing files. Holes in these original STEP files have NOT been undersized. The verified flat DXFs carry the selected reaming allowance.\nCheck stock, bend radii, contact, flange support, reliefs and the supplier unfold before ordering. Supplier radius substitutions change the geometry and require review.\n')
+        for r,record in zip(rows,records):z.write(root/'source'/f"{r['id']}.step",record['file'])
 def package(root,dest):
     dest.mkdir(exist_ok=True,parents=True)
     job=read(root,'job')
+    bent_review(root,dest,job)
     quote=read(root,'quotes') if (root/'quotes.json').exists() else None
     if quote and quote['source']!=job['sha256']:raise ValueError('Prices belong to another file.')
     warn=quote['warnings'] if quote else {}
@@ -87,7 +110,7 @@ def package(root,dest):
         for filename in ['scene.json','scene.bin','quotes.json']:
             if (root/filename).is_file():z.write(root/filename,filename)
         for key,data in entries.items():z.writestr('audit/'+key+'.dxf',data)
-        for name in ['Parts.csv','Profiles.csv','Geometry.csv','Holes.csv','Assembly.csv','Quote-ready.csv','Receiving.pdf','Inspection.pdf','Locations.pdf','Readme.txt','Comparison.pdf','Quote-lines.csv','Costs.csv']:
+        for name in ['Parts.csv','Profiles.csv','Geometry.csv','Holes.csv','Assembly.csv','Quote-ready.csv','Receiving.pdf','Inspection.pdf','Locations.pdf','Readme.txt','Comparison.pdf','Quote-lines.csv','Costs.csv','Bent-review.zip','Bent-review.csv','Bend-DFM.csv']:
             if (dest/name).exists():z.write(dest/name,name)
     if quote:
         for name,basket in quote['sets'].items():

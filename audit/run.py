@@ -32,7 +32,9 @@ def run():
         stage('Reading saved DXFs and re-thickening each placement','backtest',str(a.reduction))
         stage('Checking the vendor tables','report')
         stage('Preparing the chassis locator','scene')
-        if a.standard:stage('Running the 12.24 regression suite','regression')
+        if a.standard:
+            stage('Running the 12.24 regression suite','regression')
+            subprocess.run(['node','audit/test-bends.mjs',str(root/'job.json')],cwd=BASE,check=True)
         stage('Preparing full-scale receiving and inspection sheets','guides',out)
         stage('Verifying export hashes and packaging files','packet',out)
         print('Complete',out/'Tab-Master-job.zip')

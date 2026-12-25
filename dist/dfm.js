@@ -1,4 +1,5 @@
 // Vendor limits in inches, shared by the in-browser workspace and the independent audit.
+import {screenBends} from './bend-dfm.js';
 export const MATERIALS=['4130 steel','Mild steel','304 stainless','5052 aluminum','Other'];
 export const ROUTES=['Both','SendCutSend','OSH Cut','Hold'];
 export function gauge(table,t) {
@@ -15,6 +16,7 @@ const over=(v,max)=>Number.isFinite(v)&&v>max+.00001;
 export function screen(row,code,rules) {
   const table=rules[code],stock=gauge(table,row.thickness),g=row.metrics,blocks=[],notes=[];
   const result=()=>({canQuote:!blocks.length,blocks,notes,stock:stock?.stock??null});
+  if(row.type==='Bent')return screenBends(row,code,rules,stock);
   if(row.material!==rules.material){blocks.push('No verified limits for this material');return {...result(),stock:null};}
   if(!['Flat','Bent'].includes(row.type)){
     blocks.push(({Hardware:'Purchased hardware',Tube:'Tube stock needs a different process',Composite:'Multiple planes or section changes need a separate manufacturing plan'})[row.type]||'Review the source shape');
@@ -24,24 +26,6 @@ export function screen(row,code,rules) {
   if(Math.abs(stock.stock-row.thickness)>.000001){
     const d=stock.stock-row.thickness;
     notes.push('Nominal '+fmt(stock.stock)+' in stock differs from CAD by '+(d>=0?'+':'')+fmt(d)+' in. Confirm before ordering.');
-  }
-  if(row.type==='Bent'){
-    for(const bend of row.bends||[]){
-      if(code==='scs'){
-        if(Math.abs(bend.radius-stock.radius)>.0005)blocks.push('Inside radius '+fmt(bend.radius)+' in differs from '+fmt(stock.radius)+' in tooling');
-        if(over(bend.angle,stock.maxAngle))blocks.push('Angle exceeds '+stock.maxAngle+'°');
-        if(under(bend.span,table.bendMin[0]))blocks.push('Bend span below '+fmt(table.bendMin[0])+' in');
-        if(Math.abs(bend.angle-90)<.01&&bend.flanges?.some(f=>under(f.outer90,stock.formedFlange90)))blocks.push('90° flange reach below '+fmt(stock.formedFlange90)+' in');
-        if(stock.stock>=.125)notes.push('Check bend cracking risk for this thickness.');
-      } else {
-        const tool=stock.bendRadiusSupport90.find(([r])=>Math.abs(bend.radius-r)<.0005);
-        if(!stock.bendRadiusSupport90.length)blocks.push('Bending unavailable for this gauge');
-        else if(!tool)blocks.push('Inside radius '+fmt(bend.radius)+' in requires different tooling');
-        else if(Math.abs(bend.angle-90)<.01&&bend.flanges?.some(f=>under(f.outer90,tool[1])))blocks.push('Insufficient 90° flange support');
-      }
-    }
-    blocks.push('Requires a verified developed blank and bend setup');
-    return {...result(),blocks:[...new Set(blocks)],notes:[...new Set(notes)]};
   }
   if(!g||!Number.isFinite(g.width)||!Number.isFinite(g.length)||!(g.width>0&&g.length>0&&g.area>0&&g.pierces>0)){
     blocks.push('No closed cut geometry to measure');return result();

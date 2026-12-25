@@ -26,11 +26,12 @@ def check_quotes(q,job):
     def low(b):return not hot(q,b['key'])
     tests=dict(scsShared=shared,oshShared=shared,oshOnly=exclusive,oshAll=all_osh,
         oshReduced=lambda b:exclusive(b) and low(b),oshLowAll=lambda b:all_osh(b) and low(b))
+    if 'scsReduced' in q['sets'] or any(shared(b) and not low(b) for b in job['orders']):tests['scsReduced']=lambda b:shared(b) and low(b)
     if set(q['sets'])!=set(tests) or not 0<=q['percent']<=100 or q['credit']<0:raise ValueError('Check the quote options.')
     for name,pred in tests.items():
         t=q['sets'][name]
         target={b['key']:b for b in job['orders'] if pred(b)}
-        scs=name=='scsShared'
+        scs=name.startswith('scs')
         if t['vendor']!=('SendCutSend' if scs else 'OSH Cut') or not t['url'].startswith('https://app.sendcutsend.com/' if scs else 'https://app.oshcut.com/'):
             raise ValueError('Wrong supplier in quotes.')
         cost=qty=0
@@ -63,9 +64,9 @@ def row(c,y,cols,highlight=False,size=10):
     if highlight:patch(c,28,y-7,W-56,22,soft)
     for x,t,*colors in cols:label(c,x,y,t,size,colors[0] if colors else ink,bool(colors))
 def trade(q):
-    paid=main_price(q,'scsShared')
-    used=min(paid,cents(q['credit']))
     for title,rem,whole in [('High heat excluded','oshReduced','oshLowAll'),('All quoted parts','oshOnly','oshAll'),('Shared parts only',None,'oshShared')]:
+        paid=main_price(q,'scsReduced' if title=='High heat excluded' and 'scsReduced' in q['sets'] else 'scsShared')
+        used=min(paid,cents(q['credit']))
         osh=main_price(q,rem) if rem else 0
         solo=main_price(q,whole)
         total=paid+osh;cash=total-used
@@ -103,7 +104,7 @@ def order_page(c,job,q,pages):
     geometry=sum(r['type']=='Flat' and not r.get('check',{}).get('passed') for r in rows)
     stock=sum(r.get('check',{}).get('passed',False) and r['dfm']['release']=='Hold' for r in rows)
     info=[
-        ('Flat geometry',f'{geometry} held. A flat laser cut cannot reproduce a 3D cope on a pierced tab. See the edge differences in Inspection.pdf.'),
+        ('Flat geometry',f'{geometry} held. Tabs and gussets use the full projected outline. Coped edges retain extra stock for fitting. See Inspection.pdf.'),
         ('Stock and scope',f'{stock} more flat bodies passed geometry and stayed on hold. Check the stock and scope reasons in Parts.csv.'),
         ('Other processes',f"{counts['Bent']} bent, {counts['Composite']} multi-section, {counts['Tube']} tube and {counts['Hardware']} hardware. Use the original CAD for these."),
         ('Supplier review',f"{units(quoted)-units(ready)} pieces held for severe or extreme heat. Review every vendor warning before purchase." if q else 'Live vendor feedback is unavailable. Verify heat, narrow tips, actual gauge and quoted dimensions.')]
@@ -125,7 +126,7 @@ def geometry_page(c,job,q,pages):
     npoints=sum(r.get('registration_points',0) for r in job['placements'])
     reg=f" Compared {npoints:,} boundary points." if npoints else ''
     text(c,29,496,f"{job['sourceCount']} solid definitions, {job['occurrences']} placements. Matched {sum(p['matched'] for p in job['placements'])} occurrences to a separate import of the original STEP.{reg} Reviewed {len(job['rows'])} candidates, including {sum(r['scope']=='additional' for r in job['rows'])} outside the main tab groups.")
-    text(c,29,461,f"Read {len(job['orders'])} saved DXFs in inches and extruded them at CAD thickness for {pieces} placements. Each cut was compared against the solid, both broad faces and the full projected outline. Only the hole allowance and external gusset feathering qualify.")
+    text(c,29,461,f"Read {len(job['orders'])} saved DXFs in inches and extruded them at CAD thickness for {pieces} placements. Each cut was compared against the solid, both broad faces and the full projected outline. Only the hole allowance and external feathering on tabs or gussets qualify.")
     passed=sum(r['check']['passed'] for r in checks)
     a=max((r['check']['outlineError'] for r in checks),default=0)
     lost=sum(r['check']['uncoveredIn3']>1e-10 for r in checks)
@@ -153,13 +154,13 @@ def geometry_page(c,job,q,pages):
     label(c,29,y,'Hole allowance and fit',13,ink,True);y-=21
     if readings:
         y=text(c,29,y,f"{len(holes)} closed openings, including {sum(h['kind']!='Circle' for h in holes)} shaped cutouts. Specified reduction {job['reduction']:.6f} in across the opening. Measured reductions range from {min(readings):.8f} to {max(readings):.8f} in. Inspect parts before reaming. Laser variation may consume the allowance.")-5
-    y=text(c,29,y,'A nominal match allows up to 0.0005 in of gauge rounding. Verify mill variation, grade condition and actual stock before ordering. Review the source part and weld fit wherever the gusset blank adds edge material.',size=9.5)
+    y=text(c,29,y,'A nominal match allows up to 0.0005 in of gauge rounding. Verify mill variation, grade condition and actual stock before ordering. Review the source part and weld fit wherever a tab or gusset blank adds edge material.',size=9.5)
     rules=read(BASE/'dist','stock-4130')
     link(c,29,55,'SendCutSend 4130 limits',rules['scs']['source']);link(c,175,55,'OSH Cut sheet catalog',rules['osh']['source'])
     label(c,762,55,'Rule snapshot   '+job['rules'],9,muted,False,True)
     c.showPage()
 
-BASKETS=dict(scsShared='SCS shared',oshShared='OSH shared',oshReduced='OSH exclusive, reduced',oshLowAll='OSH combined, reduced',oshOnly='OSH exclusive, all',oshAll='OSH combined, all')
+BASKETS=dict(scsShared='SCS shared',scsReduced='SCS shared, reduced',oshShared='OSH shared',oshReduced='OSH exclusive, reduced',oshLowAll='OSH combined, reduced',oshOnly='OSH exclusive, all',oshAll='OSH combined, all')
 def quote_page(c,job,q,pages):
     page(c,job,'Cash due and total value','Saved quotes',3,pages,'USD before shipping and tax. Each row compares the same number of pieces. The credit and discount are assumptions.')
     label(c,29,518,'Standard lead time   /   '+q['asOf'],12,ink,True)
@@ -177,8 +178,8 @@ def quote_page(c,job,q,pages):
     label(c,29,312,'Open a saved alternative',13,ink,True)
     label(c,762,312,'Supplier subtotals before gift cards or promo codes',9,muted,False,True)
     head(c,286,[(36,'Quote link'),(248,'Profiles'),(333,'Pcs'),(409,'Standard'),(517,'Nesting saved'),(649,'Net')])
-    for i,(name,title) in enumerate(BASKETS.items()):
-        y=261-22*i;t=q['sets'][name]
+    for i,(name,title) in enumerate((k,v) for k,v in BASKETS.items() if k in q['sets']):
+        y=270-20*i;t=q['sets'][name]
         row(c,y,[(248,len(t['rows'])),(333,t['pieces']),(409,money(cents(t['standard']))),(517,money(cents(t['saving']))),(649,money(cents(t['net'])),ink)],i%2==0)
         link(c,36,y,title,t['url'])
     text(c,29,124,'Split pricing uses SendCutSend for shared profiles and OSH Cut for the remaining profiles. For an OSH Cut-only order, use the combined cart. Its nesting discount was quoted on the complete basket. These carts are alternative quotes for overlapping parts.')
@@ -210,6 +211,7 @@ def reports(job,q,dest,csvfile):
         orders={b['key']:b for b in job['orders']}
         def lines():
             for key,title in BASKETS.items():
+                if key not in q['sets']:continue
                 quote=q['sets'][key]
                 for a in quote['rows']:
                     b=orders[a['key']]
@@ -227,7 +229,7 @@ def reports(job,q,dest,csvfile):
         'Use Quantities.csv inside the selected cut ZIP. A T number identifies one unique drawing. The Q number is the quantity, and the last number is the sheet gauge in thousandths of an inch.',
         'Print Receiving.pdf at actual size on US Letter paper. Check both rulers. Mark each physical part or bag with its P number, then use the L page in Locations.pdf for the assembly position.',
         f"Closed openings reduced by {job['reduction']:.6f} inches across the opening. Check fit and actual reaming allowance before processing.",
-        'Check CAD thickness against stock and mill tolerance. A 2D file cannot reproduce a pierced tab with a coped side wall. Those bodies stay on hold.',
+        'Check CAD thickness against stock and mill tolerance. Tabs and gussets retain the full projected outline. Extra material at a coped edge may need fitting to the frame tube. Pockets and steps stay on hold.',
         'Parts.csv contains the disposition of every candidate. Profiles.csv maps T numbers to P numbers. Assembly.csv retains other placements as reference. Geometry.csv and Holes.csv contain measured errors.',
         'Inspection.pdf compares the full silhouette with the actual cut and the smaller face. These are model checks. The cut supplier makes the final manufacturability determination.'
     ]

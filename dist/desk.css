@@ -170,3 +170,6 @@
   .inspection-grid{grid-template-columns:1fr 1fr}
   .inspection-grid dd{font-size:16px}
 }
+
+.bend-checklist th[scope="row"]{text-transform:none;letter-spacing:normal}
+.bend-checklist td[colspan]{white-space:normal;line-height:1.5;color:var(--muted)}

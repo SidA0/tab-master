@@ -26,7 +26,8 @@ export function pricePanel(quotes){
       const cases=[];
       if(['qScs','qSplit','qOsh'].every(id=>val(id)!==null))cases.push(['Custom amounts',val('qScs'),val('qSplit'),val('qOsh')]);
       if(quotes)for(const [name,both,all] of scenarios){
-        if(sets.scsShared&&sets[all]&&(!both||sets[both]))cases.push([name+' · '+sets[all].pieces+' pcs',sets.scsShared.net,both?sets[both].net:0,sets[all].net]);
+        const scs=name==='High heat excluded'?(sets.scsReduced||sets.scsShared):sets.scsShared;
+        if(scs&&sets[all]&&(!both||sets[both]))cases.push([name+' · '+sets[all].pieces+' pcs',scs.net,both?sets[both].net:0,sets[all].net]);
       }
       const table=cases.map(([name,scs,extra,all])=>{
         const base=trade(scs,extra,scsFees),combined=trade(0,all,0,oshFees);
