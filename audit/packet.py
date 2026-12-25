@@ -58,6 +58,8 @@ def bent_review(root,dest,job):
 def package(root,dest):
     dest.mkdir(exist_ok=True,parents=True)
     job=read(root,'job')
+    from unfold_packet import build as unfold_packet
+    unfold_files=unfold_packet(root,dest,job,csvfile) or []
     bent_review(root,dest,job)
     quote=read(root,'quotes') if (root/'quotes.json').exists() else None
     if quote and quote['source']!=job['sha256']:raise ValueError('Prices belong to another file.')
@@ -107,6 +109,9 @@ def package(root,dest):
         for r in ready:z.writestr(f"{r['quote_route']}/{r['stock_in']:.3f}/{r['dxf']}",entries[r['profile']])
     with zipfile.ZipFile(dest/'Tab-Master-job.zip','w',zipfile.ZIP_DEFLATED) as z:
         z.write(root/'job.json','job.json')
+        for f in unfold_files:z.write(f,'unfold/'+f.name)
+        for name in ['Unfold-review.zip','Unfold-checks.csv','Bend-revisions.pdf','Bend-revisions.csv']:
+            if (dest/name).exists():z.write(dest/name,name)
         for filename in ['scene.json','scene.bin','quotes.json']:
             if (root/filename).is_file():z.write(root/filename,filename)
         for key,data in entries.items():z.writestr('audit/'+key+'.dxf',data)

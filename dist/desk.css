@@ -173,3 +173,7 @@
 
 .bend-checklist th[scope="row"]{text-transform:none;letter-spacing:normal}
 .bend-checklist td[colspan]{white-space:normal;line-height:1.5;color:var(--muted)}
+.bend-axis{stroke:#70baac;stroke-width:1;stroke-dasharray:5 4;fill:none}
+.bend-revision{border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+.bend-revision li{margin:10px 0;line-height:1.55}
+.bend-revision ol{padding-left:23px}

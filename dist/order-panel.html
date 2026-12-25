@@ -9,6 +9,7 @@
 <section class="desk-settings">
   <div class="material-input"><label for="allMaterial">Material for all tabs</label><div><select id="allMaterial"></select><button class="secondary" id="setMaterial">Apply</button></div></div>
   <label>Reduce openings · in<input id="deskReduction" aria-label="Reduce opening diameter, inches" type="number" value="0.005" step="0.001" min="0" max="0.25"></label>
+  <label>Bend review K-factor<input id="bendK" aria-label="Bend review K-factor" type="number" value="0.45" step="0.01" min="0.01" max="0.5"></label>
   <div class="desk-source"><strong id="orderName">No file loaded</strong><p id="orderNumbers">Open a STEP for a browser check or a verified Tab Master job ZIP.</p></div>
   <button class="secondary" id="runAudit">Run solid check</button>
 </section>
@@ -36,7 +37,7 @@
   </svg>
 </div>
 <section id="reviewPane" hidden>
-  <div id="bendHelp" class="desk-note" hidden><p>Forming review uses the original bent solid. Inspect each supplier checklist below the CAD view. The separate bent STEP download retains nominal holes. A verified unfold, reaming allowance, refold comparison and tooling check are required before release.</p><button class="secondary" id="bendCSV">Download current bend checks</button></div>
+  <div id="bendHelp" class="desk-note" hidden><p>Inspect the developed cut, geometric refold and supplier revision worksheet for each bent body. A geometric pass is not forming approval. Review DXFs keep the selected hole reduction; the original STEP files retain nominal holes. Changing stock, radius or K-factor requires a new development and supplier review.</p><button class="secondary" id="bendCSV">Download current bend checks</button></div>
   <div id="routeStats" class="desk-counts"></div>
   <details class="desk-help audit-coverage" id="auditCoverage"><summary>Solid checks, stock differences and review queues</summary><div id="inspectionOverview"></div></details>
   <div class="desk-controls" id="reviewControls">
@@ -51,11 +52,12 @@
     <div class="desk-inventory"><div class="desk-scroll"><table><thead id="deskHeader"></thead><tbody id="deskRows"></tbody></table></div></div>
     <aside class="desk-detail" id="deskDetail">
       <div class="detail-top"><h2 id="deskPart"></h2><span class="kicker" id="deskForm"></span></div>
-      <div class="desk-modes"><button data-view="overlay" aria-pressed="true">Cut overlay</button><button data-view="solo">Body</button><button data-view="assembly">Chassis</button><button id="deskZoom">Focus</button><button id="deskExpand" aria-pressed="false">Enlarge</button></div>
+      <div class="desk-modes"><button data-view="overlay" aria-pressed="true">Cut overlay</button><button data-view="refold">Refold</button><button data-view="solo">Body</button><button data-view="assembly">Chassis</button><button id="deskZoom">Focus</button><button id="deskExpand" aria-pressed="false">Enlarge</button></div>
       <div id="profileSVG"></div><div id="deskCAD" hidden></div><div id="showLegend"></div>
       <div id="orderFacts"></div>
       <div id="receiveActions" hidden></div>
       <div class="desk-controls"><label>Part material<select id="partMaterial"></select></label><button id="getOne" class="secondary">Verified DXF</button></div>
+      <button id="getUnfold" class="secondary" hidden>Review unfold DXF</button>
       <div id="orderNotes"></div>
     </aside>
   </div>

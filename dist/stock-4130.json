@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.1",
+  "version": "2026-12-24.2",
   "units": "in",
   "material": "4130 steel",
   "checked": "2026-12-24",
@@ -11,6 +11,9 @@
     "customMax": [35,119],
     "cutTolerance": 0.005,
     "bendMin": [0.375,1.5],
+    "forming": {"0.050":{"die":0.472,"maxSpan":96,"maxFlat":[30,96]},"0.063":{"die":0.472,"maxSpan":96,"maxFlat":[30,96]},"0.125":{"die":0.984,"maxSpan":60,"maxFlat":[30,60]},"0.190":{"die":0.984,"maxSpan":36,"maxFlat":[30,44]},"0.250":{"die":1.575,"maxSpan":32,"maxFlat":[30,44]}},
+    "bendGuidelines": "https://sendcutsend.com/guidelines/bending/",
+    "deformationSource": "https://sendcutsend.com/guidelines/bend-deformation/",
     "columns": ["stock","minWidth","minLength","minHole","bridge","wall","millPlus","millMinus","flatFlange90","formedFlange90","radius","maxAngle","k"],
     "rows": [
       [0.050,0.250,0.375,0.020,0.025,0.020,0.003,0.003,0.255,0.303,0.050,130,0.38],

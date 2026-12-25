@@ -17,14 +17,23 @@ def measure_bends(shape,z,t,rules,reduction):
         bendpts=v[np.unique(tr[ids==bend['o']])]
         lo,hi=np.min((bendpts-origin)@axis),np.max((bendpts-origin)@axis)
         item['wall']=bend['wall']
+        grouped=[]
+        for f in item['flanges']:
+            plane=next(p for p in planes if p['face']==f['face'])
+            same=next((q for q in grouped if q['normal']@plane['n']>1-1e-9 and abs((q['point']-plane['p'])@plane['n'])<1e-6),None)
+            if same:
+                same['faces'].append(f['face']);same['reach']=max(same['reach'],f['reach']);same['outer90']=max(same['outer90'],f['outer90'])
+            else:grouped.append(dict(f,faces=[f['face']],normal=plane['n'],point=plane['p']))
+        item['flanges']=[{k:v for k,v in f.items() if k not in ['normal','point']} for f in grouped]
         for flange in item['flanges']:
             p=next(p for p in planes if p['face']==flange['face'])
             tangent=np.cross(axis,p['n'])
-            points=v[np.unique(tr[ids==p['face']])]
+            selected=np.isin(ids,flange['faces'])
+            points=v[np.unique(tr[selected])]
             if np.mean((points-origin)@tangent)<0:tangent=-tangent
             xy=np.column_stack(((v-origin)@axis,(v-origin)@tangent))
-            polygons=[Polygon(a) for a in xy[tr[ids==p['face']]]]
-            g=sh.union_all([a for a in polygons if a.area>1e-14])
+            polygons=[Polygon(a) for a in xy[tr[selected]]]
+            g=sh.union_all([sh.set_precision(a,1e-8) for a in polygons if a.area>1e-14])
             if not g.is_valid or g.geom_type!='Polygon':
                 flange['measurementError']='Planar flange could not be reconstructed'
                 continue
@@ -47,7 +56,7 @@ def measure_bends(shape,z,t,rules,reduction):
                 tools=[(stock['radius'],stock['formedFlange90'])] if code=='scs' else stock['bendRadiusSupport90']
                 tool=next((x for x in tools if abs(x[0]-item['radius'])<=.0005),None)
                 if not tool:continue
-                depth=tool[1]-item['radius']-t
+                depth=tool[1]-item['radius']-t if code=='scs' else tool[1]-np.pi/4*(item['radius']+rules['osh']['k']*t)
                 if depth<=0 or hi-lo<1e-9:continue
                 line=LineString([(lo,depth),(hi,depth)])
                 # Conservative full-width contact screen. Vendor-specific allowable

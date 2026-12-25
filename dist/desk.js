@@ -3,10 +3,11 @@ import {createCadViewer} from './viewer.js';
 import {pid,num,esc,$,csv,save,hash,preview,decisions,readJob,planCuts,overlay,reviewRecord,restoreReview} from './order-model.js';
 import {pricePanel} from './quotes.js';
 import {inspection,localHeat,queueNames,matchesQueue} from './inspection.js';
+import {unfoldOverlay,revisionHTML,refoldScene} from './bend-review.js';
 
 const htmlList=a=>a.map(s=>'<option>'+esc(s)+'</option>').join('');
 const counts=items=>items.reduce((s,r)=>s+(r.occurrences||1),0);
-const reviewNames=['Receiving.pdf','Locations.pdf','Inspection.pdf','Comparison.pdf','Bent-review.zip','Bent-review.csv','Bend-DFM.csv','Assembly.csv','Geometry.csv','Holes.csv','Quote-lines.csv','Costs.csv','Parts.csv','Profiles.csv','Readme.txt'];
+const reviewNames=['Bend-revisions.pdf','Bend-revisions.csv','Unfold-review.zip','Unfold-checks.csv','Receiving.pdf','Locations.pdf','Inspection.pdf','Comparison.pdf','Bent-review.zip','Bent-review.csv','Bend-DFM.csv','Assembly.csv','Geometry.csv','Holes.csv','Quote-lines.csv','Costs.csv','Parts.csv','Profiles.csv','Readme.txt'];
 const say=(msg,bad=false)=>{$('orderStatus').textContent=msg;$('orderStatus').classList.toggle('bad',bad);};
 const when=fn=>async(...args)=>{try{await fn(...args);}catch(err){say(err.message,true);}};
 function amount(){
@@ -27,10 +28,12 @@ export async function setupDesk(load,syncMaterials){
   root.innerHTML=panel;limits(rules);
   let file=null,workspace=null,job=null,sourceZip=null,zip=null,scene=null,native=false;
   let byKey=new Map(),byBody=new Map(),viewer=null,active='checks',view='overlay',selected=null,visible=[],busy=false;
+  let viewerSource='source',detailVersion=0;
   const checked=()=>!!job&&!job.preview;
   const controls=(selector,fn)=>root.querySelectorAll(selector).forEach(fn);
   const cuts=()=>planCuts(byKey,$('plan').value);
   const changed=()=>checked()&&$('deskReduction').valueAsNumber!==job.reduction;
+  const bendChanged=()=>changed()||checked()&&$('bendK').valueAsNumber!==(job.bendK??.45);
   const revised=()=>checked()&&job.rows.some(r=>r.material!==r.originalMaterial||r.manualHold);
   $('allMaterial').innerHTML=$('partMaterial').innerHTML=htmlList(MATERIALS);
   $('orderFilter').insertAdjacentHTML('beforeend',htmlList(queueNames));
@@ -90,6 +93,7 @@ export async function setupDesk(load,syncMaterials){
     $('plan').value='split';
     viewer?.clear();if(viewer&&scene)viewer.setData(scene.meshes,scene.meshParts);
     selected=null;active='checks';view='overlay';clear();
+    viewerSource='source';$('bendK').value=job.bendK??.45;
     $('deskReduction').value=job.reduction;if(workspace)$('holeReduction').value=job.reduction;
     $('orderName').textContent=job.file;
     $('orderNumbers').textContent=job.sourceCount+' definitions · '+job.occurrences+' placements · '+job.rows.length+' tab candidates';
@@ -119,15 +123,15 @@ export async function setupDesk(load,syncMaterials){
     }
     visible=list;
     if(resetSelection||!list.some(r=>r.index===selected))selected=list[0]?.index??null;
-    const title=job.preview?'Browser screening only. Verify the source before ordering.':'Verified profiles. Holds include off-stock thicknesses and unresolved shapes.';
+    const title=active==='bends'?list.filter(r=>r.unfold?.status==='Pass').length+' geometric passes. All bent parts require supplier review.':job.preview?'Browser screening only. Verify the source before ordering.':'Verified profiles. Holds include off-stock thicknesses and unresolved shapes.';
     const physical=list.reduce((total,r)=>total+(byKey.get(r.order)?.qty||0),0);
     const received=list.reduce((total,r)=>total+(byKey.get(r.order)?.rows.reduce((a,q)=>a+(q.received||0),0)||0),0);
     $('orderShown').textContent=receiving?list.length+' profile'+(list.length===1?'':'s')+' · '+(checked()?received+' of '+physical+' pieces received. ':'')+'Nearest dimensions first. Compare outlines before labeling.':list.length+(list.length===1?' body · ':' bodies · ')+title;
-    $('deskHeader').innerHTML='<tr>'+ (receiving?['Profile','Qty','Long','Short','Holes','Stock']:['Part','Profile','Stock','Openings',job.preview?'Screen':'Quote route']).map(l=>'<th>'+l+'</th>').join('')+'</tr>';
+    $('deskHeader').innerHTML='<tr>'+ (receiving?['Profile','Qty','Long','Short','Holes','Stock']:['Part',active==='bends'?'Refold':'Profile','Stock','Openings',job.preview?'Screen':'Quote route']).map(l=>'<th>'+l+'</th>').join('')+'</tr>';
     $('deskRows').innerHTML=list.map(r=>{
       const b=byKey.get(r.order),m=r.metrics,call='<button data-desk="'+r.index+'">'+esc(receiving?r.order:pid(r.index))+'</button>';
-      const gauge=num(b?.stock??r.thickness,4),h=m?m.pierces-1:'—';
-      const cols=receiving?[call,b.qty,num(m.length),num(m.width),h,gauge]:[call,esc(r.order||r.type),gauge,h,'<span class="'+(r.decision==='Hold'?'held':'released')+'">'+esc(r.decision)+(r.flag?' *':'')+'</span>'];
+      const gauge=num(b?.stock??r.thickness,4),h=m?m.pierces-1:r.unfold?.holes??'—';
+      const cols=receiving?[call,b.qty,num(m.length),num(m.width),h,gauge]:[call,esc(active==='bends'?r.unfold?.status||'Unchecked':r.order||r.type),gauge,h,'<span class="'+(r.decision==='Hold'?'held':'released')+'">'+esc(r.decision)+(r.flag?' *':'')+'</span>'];
       return '<tr data-choice="'+r.index+'" class="'+(selected===r.index?'chosen':'')+'">'+cols.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
     }).join('')||'<tr><td colspan="6">No matching parts. Clear filters to see all.</td></tr>';
     if(resetSelection)$('deskRows').closest('.desk-scroll').scrollTop=0;
@@ -160,12 +164,14 @@ export async function setupDesk(load,syncMaterials){
       const again=root.querySelector('[data-arrived="'+item.index+'"]');again?.focus({preventScroll:true});
     });
   }
-  function detail(){
+  async function detail(){
+    const version=++detailVersion;
     const r=byBody.get(selected),b=r&&byKey.get(r.order);$('deskDetail').hidden=!r;if(!r)return;
     $('deskPart').textContent=pid(r.index)+(b&&!job.preview?'   /   '+b.key:'');
     $('deskForm').textContent=r.type+' · '+r.decision;
     $('partMaterial').value=r.material;$('partMaterial').disabled=r.type==='Hardware';
     $('getOne').disabled=!checked()||!b||b.decision==='Hold'||changed();
+    $('getUnfold').hidden=r.type!=='Bent';$('getUnfold').disabled=!checked()||r.unfold?.status!=='Pass'||bendChanged()||r.material!==rules.material;
     const c=r.check,m=r.metrics,point=r.positions?.[0];
     const values=[['CAD thickness',num(r.thickness,6)+' in'],['Profile quantity',b?.qty??'—']];
     if(b)values.push(['Cut envelope',num(m.length)+' × '+num(m.width)+' in'],['Smallest opening',m.minHole?num(m.minHole)+' in':'None']);
@@ -195,21 +201,30 @@ export async function setupDesk(load,syncMaterials){
       if(r.type==='Bent')return '<details class="bend-checklist" open><summary>'+rules[key].name+' · forming review</summary><p><a href="'+esc(rules[key].source)+'" target="_blank" rel="noopener">Supplier tooling reference ↗</a></p><div class="desk-scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>'+d.checks.map(c=>'<tr><th scope="row">'+esc(c.name)+'</th><td class="'+(c.state==='Pass'?'released':'held')+'">'+esc(c.state)+'</td></tr><tr><td colspan="2">'+esc(c.detail)+'</td></tr>').join('')+'</tbody></table></div></details>';
       return '<details><summary>'+rules[key].name+' · '+(d.canQuote?'Screen passed':'Review')+'</summary><p>'+esc([...new Set([...d.blocks,...d.notes])].join(' ')||'No geometry flags at this stock.')+'</p></details>';
     };
-    $('orderNotes').innerHTML='<p class="body-caption">'+esc(r.group)+' · '+esc(r.name)+' · #'+r.id+'</p>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+decision('scs')+decision('osh');
-    if(!b&&scene&&view==='overlay')view='assembly';
+    $('orderNotes').innerHTML='<p class="body-caption">'+esc(r.group)+' · '+esc(r.name)+' · #'+r.id+'</p>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+revisionHTML(r)+decision('scs')+decision('osh');
+    if(!b&&r.unfold?.status!=='Pass'&&scene&&view==='overlay')view='assembly';
+    if(view==='refold'&&r.unfold?.status!=='Pass')view='assembly';
     if(!scene)view='overlay';
-    controls('[data-view]',el=>{el.setAttribute('aria-pressed',String(view===el.dataset.view));el.disabled=el.dataset.view==='overlay'?!b:!scene;});
+    controls('[data-view]',el=>{el.setAttribute('aria-pressed',String(view===el.dataset.view));el.disabled=el.dataset.view==='overlay'?!b&&r.unfold?.status!=='Pass':el.dataset.view==='refold'?r.unfold?.status!=='Pass':!scene;});
     const flat=view==='overlay';
     $('deskCAD').hidden=flat;$('profileSVG').hidden=!flat;$('deskZoom').disabled=flat;
-    $('profileSVG').innerHTML=overlay(r,b);
-    $('showLegend').textContent=flat?(checked()?'Copper cut · dashed blue STEP · shaded smaller face':'Projected solid · browser estimate'):'Drag to orbit · scroll to zoom · +Z up';
+    $('profileSVG').innerHTML=r.type==='Bent'?unfoldOverlay(r.unfold):overlay(r,b);
+    $('showLegend').textContent=flat&&r.type==='Bent'?'Copper: undersized cut · dashed blue: nominal opening · green: bend centerline · inches, not full scale':view==='refold'?'Geometric refold in source assembly coordinates · +Z up · review only':flat?(checked()?'Copper cut · dashed blue STEP · shaded smaller face':'Projected solid · browser estimate'):'Drag to orbit · scroll to zoom · +Z up';
     if(!flat&&scene&&!root.hidden){
-      try{if(!viewer){viewer=createCadViewer($('deskCAD'));viewer.setData(scene.meshes,scene.meshParts);}viewer.select(r.id,view);}
+      try{
+        if(!viewer){viewer=createCadViewer($('deskCAD'));viewer.setData(scene.meshes,scene.meshParts);viewerSource='source';}
+        if(view==='refold'){
+          const next=await refoldScene(r,zip);if(version!==detailVersion)return;
+          viewer.setData(next.meshes,next.meshParts);viewerSource='refold';viewer.select(r.id,'solo');
+        }else{if(viewerSource!=='source'){viewer.setData(scene.meshes,scene.meshParts);viewerSource='source';}viewer.select(r.id,view);}
+      }
       catch(e){say('3D unavailable. '+e.message,true);}
     }
   }
   function packageInfo(){
     if(!job)return;
+    const r=byBody.get(selected);
+    $('getUnfold').disabled=!checked()||r?.unfold?.status!=='Pass'||bendChanged()||r?.material!==rules.material;
     $('priceRevision').hidden=!(revised()||changed());
     const list=cuts(),n=list.reduce((s,c)=>s+c.b.qty,0);
     $('packageSummary').textContent=!checked()?'Run the independent solid check or open its job ZIP before exporting supplier files.':changed()?'The drawings use the verified allowance. Restore it or run the check again.':n+' pieces in '+list.length+' DXFs. Check quantities and vendor warnings before ordering.';
@@ -228,11 +243,12 @@ export async function setupDesk(load,syncMaterials){
     if(!native){$('auditHelp').open=true;$('auditHelp').scrollIntoView({block:'nearest'});return;}
     if(!file){$('orderStep').click();return;}
     if($('allMaterial').value!==rules.material||job?.rows.some(r=>r.type!=='Hardware'&&r.material!==rules.material))throw Error('The independent stock check is available for 4130 steel.');
-    const reduction=amount();
+    const reduction=amount(),bendK=$('bendK').valueAsNumber;
+    if(!(bendK>0&&bendK<=.5))throw Error('Enter a bend K-factor greater than zero and at most 0.5.');
     busy=true;availability();say('Sending the STEP to this computer’s CAD checker…');
     $('openAudit').disabled=$('orderStep').disabled=true;
     try{
-      const response=await fetch('/audit?'+new URLSearchParams({name:file.name,reduction}),{method:'POST',headers:{'Content-Type':'application/step'},body:file});
+      const response=await fetch('/audit?'+new URLSearchParams({name:file.name,reduction,bendK}),{method:'POST',headers:{'Content-Type':'application/step'},body:file});
       if(!response.ok)throw Error(await response.text());
       let tail='',key='';
       const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -312,6 +328,9 @@ export async function setupDesk(load,syncMaterials){
   $('reviewCSV').onclick=()=>save('tab-decisions.csv',csv([
     ['Part','Drawing','Material','CAD in','Stock in','Form','Role','Process','Decision','Geometry issues','SCS limits','OSH limits','OSH heat','Manual hold','Received','Notes','Opening reduction in','Source ID','X in','Y in','Z in'],
     ...job.rows.map(r=>[pid(r.index),r.order,r.material,r.thickness,byKey.get(r.order)?.stock,r.type,r.role,r.dfm.process,r.decision,r.dfm.issues.join(' | '),r.dfm.scs.blocks.join(' | '),r.dfm.osh.blocks.join(' | '),r.flag?.heat,r.manualHold?'Yes':'No',r.received||0,r.note,r.reduction,r.id,...(r.positions[0]||[])])]));
+  $('bendK').oninput=packageInfo;
+  $('bendK').onchange=()=>{detail();say('Bend K-factor changes require a new local solid check. Saved geometry and supplier proposals retain their recorded settings.');};
+  $('getUnfold').onclick=when(async()=>{const r=byBody.get(selected);if(!checked()||bendChanged()||r?.unfold?.status!=='Pass'||r.material!==rules.material)return;save(r.unfold.filename,await zip.file('unfold/'+r.unfold.filename).async('blob'));});
   $('bendCSV').onclick=()=>save('current-bend-dfm.csv',csv([
     ['Part','Source ID','Material','CAD thickness in','Supplier','Check','Result','Detail','Formed STEP hole reduction in'],
     ...job.rows.filter(r=>r.type==='Bent').flatMap(r=>['scs','osh'].flatMap(key=>r.dfm[key].checks.map(c=>[pid(r.index),r.id,r.material,r.thickness,rules[key].name,c.name,c.state,c.detail,0])))

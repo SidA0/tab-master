@@ -26,6 +26,8 @@ async function audit(req,res,url){
   if(busy)return fail(res,409,'A CAD check is already running.');
   if(!(Number(req.headers['content-length'])>0)||Number(req.headers['content-length'])>max)return fail(res,413,'Choose a STEP up to 200 MiB.');
   const reduction=Number(url.searchParams.get('reduction'));
+  const bendK=Number(url.searchParams.get('bendK')??.45);
+  if(!Number.isFinite(bendK)||bendK<=0||bendK>.5)return fail(res,400,'Invalid bend K-factor.');
   if(!Number.isFinite(reduction)||reduction<0||reduction>.25)return fail(res,400,'Invalid hole reduction.');
   const name=basename(url.searchParams.get('name')||'tab-set.step').replace(/[^a-zA-Z0-9._ -]/g,'-');
   if(!/\.(step|stp)$/i.test(name)||name.startsWith('.')||name.startsWith('-'))return fail(res,400,'Choose a STEP file.');
@@ -37,7 +39,7 @@ async function audit(req,res,url){
     await pipeline(req,createWriteStream(src,{flags:'wx'}));
     res.writeHead(200,{'content-type':'application/x-ndjson'});
     const send=obj=>res.write(JSON.stringify(obj)+'\n');
-    const proc=spawn(python,['-u','audit/run.py',src,dest,'--reduction',String(reduction)],{cwd:import.meta.dirname,windowsHide:true,stdio:['ignore','pipe','pipe']});
+    const proc=spawn(python,['-u','audit/run.py',src,dest,'--reduction',String(reduction),'--bend-k',String(bendK)],{cwd:import.meta.dirname,windowsHide:true,stdio:['ignore','pipe','pipe']});
     proc.stderr.on('data',b=>process.stderr.write(b));
     let last='';
     createInterface({input:proc.stdout}).on('line',line=>{

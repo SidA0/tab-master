@@ -55,6 +55,7 @@ The standard test is the private 12.24 tab-order STEP with a 0.005 in opening re
 node --max-old-space-size=4608 audit/browser-test.mjs path/to/standard.STEP .audit/baseline
 node audit/test-order.mjs private-orders/checked/Tab-Master-job.zip
 node audit/test-bends.mjs .audit/baseline/job.json
+node audit/test-unfold-job.mjs private-orders/checked/Tab-Master-job.zip
 ```
 
 For an arbitrary STEP omit `--standard`. Use `--reduction 0.005` to set the diameter reduction. The optional cache contains private geometry. The standard test deliberately tries a smaller gusset section, an unmodified slot, a shifted cut, and altered job entries. A passing test confirms that unacceptable parts were held. It does not release every source body.
@@ -65,6 +66,16 @@ For legacy multi-body tests install the development dependency with `npm ci`, th
 
 The Bent-tab DFM view lists stock, radius, angle, bend span, flange reach, local wall consistency, full-width die support and opening clearance. The native audit projects each planar flange for proposed reduced-opening, wall, bridge, neck and channel checks. The support test is a conservative full-contact screen, not a press-brake simulation.
 
-Reliefs, the developed blank, inter-bend spacing, tool access, bend sequence and the reaming/refold backtest remain explicitly unverified until a validated unfold and supplier setup exist. Bent-review.zip contains original formed STEP files with nominal holes, plus the per-part DFM CSV. It is separate from the laser-ready package.
+The local checker now develops connected plane/cylinder sheets using an explicit neutral-axis K-factor (default 0.45). It merges coplanar flange fragments, checks source-volume coverage and flat self-overlap, retains the full through-thickness outline, and reduces every closed opening by half the entered amount on each side. It reopens the saved inch DXF and refolds it into the source coordinates. Through-thickness consistency, outline and hole offsets, nominal source coverage, and added reaming stock are checked. Unsupported solids and failed checks remain held. The numerical bounds are recorded separately from fabrication tolerances.
+
+Use **Cut overlay**, **Refold**, **Body**, and **Chassis** to compare results. The refold viewer uses the original right-handed assembly transform and +Z-up camera. Changing the opening reduction or K-factor requires another native check. The online site can inspect an existing checked job; geometric unfolding runs locally.
+
+**Bend-revisions.pdf/CSV** lists proposed stock, radius, minimum flange extension/carrier and hole-to-die-zone changes for every part and supplier. Stock substitutions are explicit design changes, never silently applied. SCS minimum whole-part size is distinct from maximum bend span. OSH minimum flange support is measured from the developed bend centerline; SCS's formed-flange value uses the outside formed dimension. Coplanar source-face fragments are combined before flange checks.
+
+**Unfold-review.zip** contains passing geometric DXFs, refold STL meshes (inches, product-local), the checks and source-linked manifest. DXFs contain only cut contours; the manifest records bend lines and angles. These are review artifacts, not complete supplier forming instructions. Supplier revision proposals have not been applied to them. **Bent-review.zip** still contains original formed STEP files with nominal holes. Both are separate from laser-ready packages.
+
+Reliefs, press access and sequence, backgauge contact, springback, grain/condition and cracking require supplier review. A geometric round trip does not establish tooling acceptance or structural adequacy. In particular, a 0.005-inch pilot-hole reduction does not prevent forming distortion inside a die zone. Preserve bolt centers and mounting planes when reviewing proposed changes; regenerate the blank and repeat verification after changing stock or bend radius.
+
+CLI: add `--bend-k 0.45` to `audit/run.py`. `audit/test_unfold.py CACHE` checks a real standard bent part and deliberately rejects unchanged holes, a smaller outline, a translated cut, a missing opening, a reflected basis, an incorrect bend angle and a collapsed pilot opening.
 
 The 12.24 regression requires 200 successful flat backtests, including 88 coped pierced tabs and 89 gussets. It checks 119 reduced openings and rejects smaller gusset and pierced-tab sections. Current stock rules allow 75 pieces at both suppliers and another 95 at OSH Cut, before vendor warning holds.

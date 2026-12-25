@@ -1,5 +1,6 @@
 import {evaluate} from './dfm.js';
 import {offsetFaceHoles} from './flat-face.js';
+import {validateUnfold} from './bend-review.js';
 
 export const pid=i=>'P'+String(i).padStart(3,'0');
 export const num=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';
@@ -104,6 +105,7 @@ export async function readJob(file,rules){
   if(job.placements?.length!==job.occurrences||new Set(job.placements.map(v=>v.assemblyIndex)).size!==job.occurrences||
      job.placements.some(p=>!p.matched||!p.orientation_checked||!(p.max_point_error_in<=.00001&&p.registration_points>0)))throw Error('Assembly position or orientation is unverified. Rerun the local check.');
   for(const r of job.rows){
+    await validateUnfold(r,job,zip);
     const placed=job.placements.filter(p=>p.index===r.index&&p.id===r.id);
     if(!Number.isSafeInteger(r.index)||!Number.isSafeInteger(r.id)||!(r.occurrences>0&&placed.length===r.occurrences)||
        r.positions?.length!==placed.length||placed.some((p,i)=>r.positions[i].some((x,k)=>x!==[p.x,p.y,p.z][k])))throw Error('Body placement mismatch.');
