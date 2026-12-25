@@ -134,7 +134,7 @@ def geometry_page(c,job,q,pages):
     if checks:text(c,29,397,f"Maximum outside deviation {a:.8f} in. Comparison tolerance {job['limit']:.6f} in. {lost} bodies have missing stock beyond tolerance.")
     else:text(c,29,397,'No flat drawing was available for an independent comparison. Refer to Parts.csv for the hold reasons.')
     profiles={b['key']:b for b in job['orders']}
-    examples=[max(gs,key=lambda r:r['check']['rimIn3'],default=None),next((r for r in checks if r['check']['holeCount'] and not r['check']['passed']),None)]
+    examples=[max(gs,key=lambda r:r['check']['rimIn3'],default=None),max((r for r in checks if r['check']['holeCount'] and r['check']['feathered']),key=lambda r:r['check']['rimIn3'],default=None)]
     for j,r in enumerate(examples):
         x=29+371*j
         patch(c,x,197,361,178,soft)
@@ -179,7 +179,7 @@ def quote_page(c,job,q,pages):
     label(c,762,312,'Supplier subtotals before gift cards or promo codes',9,muted,False,True)
     head(c,286,[(36,'Quote link'),(248,'Profiles'),(333,'Pcs'),(409,'Standard'),(517,'Nesting saved'),(649,'Net')])
     for i,(name,title) in enumerate((k,v) for k,v in BASKETS.items() if k in q['sets']):
-        y=270-20*i;t=q['sets'][name]
+        y=261-20*i;t=q['sets'][name]
         row(c,y,[(248,len(t['rows'])),(333,t['pieces']),(409,money(cents(t['standard']))),(517,money(cents(t['saving']))),(649,money(cents(t['net'])),ink)],i%2==0)
         link(c,36,y,title,t['url'])
     text(c,29,124,'Split pricing uses SendCutSend for shared profiles and OSH Cut for the remaining profiles. For an OSH Cut-only order, use the combined cart. Its nesting discount was quoted on the complete basket. These carts are alternative quotes for overlapping parts.')

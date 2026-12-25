@@ -41,6 +41,7 @@ if(job.quotes){
     q=>q.sets.oshReduced.pieces++,
     q=>q.sets.oshAll.net-=1,
     q=>q.sets.oshOnly.url='https://example.org/',
+    q=>{if(q.sets.scsReduced)delete q.sets.scsReduced;else q.sets.scsShared.pieces++;},
     q=>q.warnings={}
   ]){
     const q=structuredClone(job.quotes);
