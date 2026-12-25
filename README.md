@@ -26,6 +26,8 @@ node server.js --audit
 
 On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`. A prepared interpreter can also be selected with the `TABMASTER_PYTHON` environment variable. To use the static workspace only, run `node server.js`. The optional checker binds to 127.0.0.1 and requires a same-origin request. A completed job is downloaded once. Keep the ZIP private. Do not place jobs in `dist` or commit cache folders.
 
+If the local port is already occupied, the launcher tries the next available port instead of stopping or closing the existing server. Open the address printed in its terminal; it may be 4174 or higher rather than 4173. Set `TABMASTER_PORT` to choose a different starting port.
+
 ## What the checks cover
 
 - **Inventory and placement.** A STEP entity index follows nested product placements, repeated instances, products with duplicate names and solids with voids. The checker correlates each occurrence to a separate OCCT import by volume, center and face count, then compares vertices and samples along edges in assembly coordinates. Mixed chassis assemblies containing CHA-TAB products use those groups as the main scope. Extra tab-named products appear for review. Other product occurrences remain in `Assembly.csv`. Frame tubes are context. Open surface models have no solid thickness.

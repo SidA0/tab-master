@@ -8,8 +8,10 @@ import {spawn} from 'node:child_process';
 import {pipeline} from 'node:stream/promises';
 import {createInterface} from 'node:readline';
 
-const root=join(import.meta.dirname,'dist'),port=Number(process.env.TABMASTER_PORT||4173);
-const origin='http://127.0.0.1:'+port;
+const root=join(import.meta.dirname,'dist');
+let port=Number(process.env.TABMASTER_PORT||4173),attempts=0;
+if(!Number.isInteger(port)||port<1||port>65535)throw Error('TABMASTER_PORT must be an integer from 1 to 65535.');
+let origin='http://127.0.0.1:'+port;
 const local=join(import.meta.dirname,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const enabled=process.argv.includes('--audit'),python=process.env.TABMASTER_PYTHON||(existsSync(local)?local:'python');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.json':'application/json','.svg':'image/svg+xml','.step':'application/step'};
@@ -59,7 +61,7 @@ async function audit(req,res,url){
     res.end(JSON.stringify({error:e.code==='ENOENT'?'Install the Python audit dependencies.':e.message})+'\n');
   }finally{busy=false;if(!retained)await removeTemp(temp);}
 }
-createServer(async(req,res)=>{
+const server=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -82,4 +84,16 @@ createServer(async(req,res)=>{
     res.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream'});
     if(req.method==='HEAD')res.end();else await pipeline(createReadStream(file),res);
   }catch(err){if(!res.headersSent)fail(res,404,'Not found.');else res.destroy();}
-}).listen(port,'127.0.0.1',()=>console.log('Tab Master '+origin+'/index.html#order'+(enabled?' (native CAD checks enabled)':'')));
+});
+server.on('error',err=>{
+  if(err.code==='EADDRINUSE'&&attempts++<20&&port<65535){
+    console.log('Port '+port+' is already in use; trying '+(port+1)+'.');
+    port++;origin='http://127.0.0.1:'+port;
+    server.listen(port,'127.0.0.1');
+    return;
+  }
+  console.error('Tab Master could not listen on '+origin+': '+err.message);
+  process.exitCode=1;
+});
+server.on('listening',()=>console.log('Tab Master '+origin+'/index.html#order'+(enabled?' (native CAD checks enabled)':'')));
+server.listen(port,'127.0.0.1');
