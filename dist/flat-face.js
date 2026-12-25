@@ -39,7 +39,7 @@ function makeReader(entities){
   return {vector,axis,vertex,bspline};
 }
 
-function faceIds(entities,solidId){const shell=refs(entities.get(solidId)).at(-1),seen=new Set(),queue=[shell],faces=[];while(queue.length){const id=queue.pop();if(seen.has(id))continue;seen.add(id);const entry=entities.get(id)||'';if(shape(entry)==='ADVANCED_FACE'){faces.push(id);continue;}for(const ref of refs(entry))if(!seen.has(ref))queue.push(ref);}return faces;}
+function faceIds(entities,solidId){const shell=refs(entities.get(solidId))[0],seen=new Set(),queue=[shell],faces=[];while(queue.length){const id=queue.pop();if(seen.has(id))continue;seen.add(id);const entry=entities.get(id)||'';if(shape(entry)==='ADVANCED_FACE'){faces.push(id);continue;}for(const ref of refs(entry))if(!seen.has(ref))queue.push(ref);}return faces;}
 
 function sampleEdge(entities,reader,orientedId,scale){
   const oriented=entities.get(orientedId)||'',edge=entities.get(refs(oriented)[0])||'',r=refs(edge),curve=entities.get(r[2])||'';
@@ -53,14 +53,14 @@ function sampleEdge(entities,reader,orientedId,scale){
     const angle=p=>{const d=minus(p,axis.point);return Math.atan2(dot(d,axis.y),dot(d,axis.x));};
     const from=angle(start),to=angle(end),direction=(forward?1:-1)*(flag(edge)?1:-1);
     let sweep=(to-from+Math.PI*4)%(Math.PI*2);if(direction<0)sweep=sweep===0?-Math.PI*2:sweep-Math.PI*2;else if(sweep===0)sweep=Math.PI*2;
-    const tolerance=.0005/scale,step=Math.min(Math.PI/12,2*Math.acos(Math.max(-1,1-tolerance/radius))||Math.PI/12),count=Math.max(2,Math.ceil(Math.abs(sweep)/step));
+    const tolerance=.00001/scale,step=Math.min(Math.PI/12,2*Math.acos(Math.max(-1,1-tolerance/radius))||Math.PI/12),count=Math.max(2,Math.ceil(Math.abs(sweep)/step));
     const points=Array.from({length:count+1},(_,i)=>{const a=from+sweep*i/count;return axis.point.map((v,k)=>v+radius*(Math.cos(a)*axis.x[k]+Math.sin(a)*axis.y[k]));});
     points[0]=start;points[points.length-1]=end;return points;
   }
   if(/B_SPLINE_CURVE/.test(curve)){
     const spline=reader.bspline(curve);
     const points=[spline.at(spline.first)];
-    function refine(a,pa,b,pb,depth){const mid=(a+b)/2,pm=spline.at(mid),quarter=spline.at((3*a+b)/4),threeQuarter=spline.at((a+3*b)/4),chord=t=>pa.map((v,k)=>v+(pb[k]-v)*t);const error=Math.max(distance(pm,chord(.5)),distance(quarter,chord(.25)),distance(threeQuarter,chord(.75)))*scale;if(depth<14&&error>.0005){refine(a,pa,mid,pm,depth+1);refine(mid,pm,b,pb,depth+1);}else points.push(pb);}
+    function refine(a,pa,b,pb,depth){const mid=(a+b)/2,pm=spline.at(mid),quarter=spline.at((3*a+b)/4),threeQuarter=spline.at((a+3*b)/4),chord=t=>pa.map((v,k)=>v+(pb[k]-v)*t);const error=Math.max(distance(pm,chord(.5)),distance(quarter,chord(.25)),distance(threeQuarter,chord(.75)))*scale;if(depth<14&&error>.00001){refine(a,pa,mid,pm,depth+1);refine(mid,pm,b,pb,depth+1);}else points.push(pb);}
     for(let i=0;i<spline.breaks.length-1;i++){const a=spline.breaks[i],b=spline.breaks[i+1];if(b>a)refine(a,points.at(-1),b,spline.at(b),0);}
     if(distance(points[0],start)>distance(points.at(-1),start))points.reverse();
     points[0]=start;points[points.length-1]=end;return points;
@@ -88,7 +88,7 @@ function faceOutline(entities,reader,faceId,scale){
   const surfaceArea=outer.area-holes.reduce((sum,l)=>sum+l.area,0);
   if(surfaceArea<=0)throw Error('Planar face holes exceed outer outline');
   const all=loops.flatMap(l=>l.points),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
-  return {faceId,area:surfaceArea,width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),loops:[outer,...holes].map(l=>l.points),holes:holes.length,pointCount:all.length,normal:basis.z,planePoint:basis.point.map(v=>v*scale)};
+  return {faceId,area:surfaceArea,width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),loops:[outer,...holes].map(l=>l.points),holes:holes.length,pointCount:all.length,normal:basis.z,planePoint:basis.point.map(v=>v*scale),x:basis.x,y:basis.y,outward:flag(face)?basis.z:basis.z.map(v=>-v)};
 }
 
 // Opposite broad faces establish the sheet's usable outline. A side wall can
@@ -108,8 +108,8 @@ export function chooseRepresentativeFace(candidates){
   return best?{selected:best.selected,oppositeFaceId:best.opposite.faceId,faceSeparation:best.gap,representative:true}:{selected:ranked[0]||null,oppositeFaceId:null,faceSeparation:null,representative:false};
 }
 
-export function extractFlatFaces(source,rows){
-  const entities=parseEntities(source),reader=makeReader(entities);
+export function extractFlatFaces(source,rows,entities=parseEntities(source),includeCandidates=false){
+  const reader=makeReader(entities);
   const scale=[...entities.values()].some(s=>/CONVERSION_BASED_UNIT\s*\(\s*'INCH'/i.test(s))?1:1/25.4;
   return rows.map(row=>{
     const candidates=[],errors=[];
@@ -118,7 +118,7 @@ export function extractFlatFaces(source,rows){
       try{const outline=faceOutline(entities,reader,id,scale);if(outline)candidates.push(outline);}catch(error){errors.push(error.message);}
     }
     const choice=chooseRepresentativeFace(candidates);
-    return {solidId:row.id,...choice,candidateCount:candidates.length,errors:[...new Set(errors)].slice(0,3)};
+    return {solidId:row.id,...choice,candidateCount:candidates.length,errors:[...new Set(errors)].slice(0,3),...(includeCandidates?{candidates}:{})};
   });
 }
 

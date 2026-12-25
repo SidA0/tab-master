@@ -1,0 +1,70 @@
+<section class="desk-heading">
+  <div><span class="kicker">Fabrication / Order review</span><h1>Check the cut list</h1><p>Match parts to 4130 stock, inspect the DXF against CAD and build a supplier package.</p></div>
+  <div class="desk-controls">
+    <button class="secondary" id="orderStep">Open STEP</button>
+    <button class="primary" id="openAudit">Open checked job ↗</button>
+    <input hidden type="file" id="orderFile" accept=".step,.stp,.zip">
+  </div>
+</section>
+<section class="desk-settings">
+  <div class="material-input"><label for="allMaterial">Material for all tabs</label><div><select id="allMaterial"></select><button class="secondary" id="setMaterial">Apply</button></div></div>
+  <label>Reduce openings · in<input id="deskReduction" aria-label="Reduce opening diameter, inches" type="number" value="0.005" step="0.001" min="0" max="0.25"></label>
+  <div class="desk-source"><strong id="orderName">No file loaded</strong><p id="orderNumbers">Open a STEP for a browser check or a verified Tab Master job ZIP.</p></div>
+  <button class="secondary" id="runAudit">Run solid check</button>
+</section>
+<div class="desk-note" role="status" aria-live="polite" id="orderStatus"></div>
+<details id="auditHelp" class="desk-help">
+  <summary>How to run the independent CAD check</summary>
+  <p>The online workspace projects each flat solid and checks nominal stock and cut dimensions. The local checker reads the saved DXFs, thickens every copy and compares them to a second import of the source assembly. It builds a private ZIP with the inspection data and receiving drawings.</p>
+  <ol><li><a href="https://github.com/SidA0/tab-master/archive/refs/heads/main.zip">Download the checker and website</a>, then extract them. Use Node.js 22 or newer and Python 3.12.</li><li>On Windows, run <code>Start-Tab-Master.cmd</code> in the extracted folder. It installs the CAD packages into a local environment and starts the <a href="http://127.0.0.1:4173/index.html#order" target="_blank" rel="noopener">local workbench</a>.</li><li>Choose the STEP and reduction, then run the solid check. Reopen its ZIP here at any time. The CAD stays on this computer.</li></ol>
+</details>
+<nav class="desk-tabs" aria-label="Order tools">
+  <button data-panel="checks" aria-pressed="true">DFM &amp; geometry</button>
+  <button data-panel="receive" aria-pressed="false">Identify parts</button>
+  <button data-panel="cost" aria-pressed="false">Compare quotes</button>
+</nav>
+<div id="deskBlank" class="desk-blank">
+  <div><span class="kicker">Method / projected outline</span><h2>Keep the full gusset</h2><p>The outer cut includes the widest section through the thickness. Closed openings move inward by half the diameter allowance. A pierced tab with a coped edge stays on hold.</p><p>Vendor ZIPs require a verified solid check. Use the quote calculator with or without a job.</p></div>
+  <svg viewBox="0 0 465 196" role="img" aria-label="Section diagram of a tube cope and the additional material in a full-width blank">
+    <defs><pattern id="areaHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path stroke="#e7a16a" stroke-width="2" d="M1 0V8"/></pattern></defs>
+    <path d="M46 49H388Q333 86 313 126H46Z" fill="#325764" stroke="#a1c8d5" stroke-width="1.4"/>
+    <path d="M388 49Q333 86 313 126H388Z" fill="url(#areaHatch)"/>
+    <path d="M46 49H388V126H46Z M46 35V16 M388 35V16 M46 25H388" fill="none" stroke="#e7a16a" stroke-width="1.7"/>
+    <path d="M313 130V156H123" stroke="#a1c8d5" fill="none" stroke-dasharray="4 3"/>
+    <g fill="#edf1ee" font-size="14"><text x="61" y="19">Full projected width</text><text x="85" y="93">STEP section</text><text x="90" y="176">Smaller face</text><text x="326" y="176" fill="#e7a16a">Extra stock</text></g>
+  </svg>
+</div>
+<section id="reviewPane" hidden>
+  <div id="routeStats" class="desk-counts"></div>
+  <details class="desk-help audit-coverage" id="auditCoverage"><summary>Solid checks, stock differences and review queues</summary><div id="inspectionOverview"></div></details>
+  <div class="desk-controls" id="reviewControls">
+    <label class="search-part">Find a part<input type="search" id="orderSearch" placeholder="T042, P175, body or group"></label>
+    <label>Show<select id="orderFilter"><option value="">All decisions</option><option>Both</option><option>SendCutSend</option><option>OSH Cut</option><option>Hold</option><option>Heat review</option><option>Vendor warnings</option><option>Gusset / stringer</option><option>Tab</option><option>Flat</option><option>Bent</option><option>Tube</option><option>Composite</option><option>Hardware</option></select></label>
+    <label>Stock · in<select id="orderStock"><option value="">All</option></select></label>
+    <div id="measureFields" hidden><label>Long · in<input type="number" id="measL" min="0" step=".001"></label><label>Short · in<input type="number" id="measW" min="0" step=".001"></label><label>Openings<input type="number" id="measH" min="0" step="1"></label><label class="desk-check"><input type="checkbox" id="receiveHeld">Include holds</label></div>
+    <button class="secondary" id="resetOrderFilters">Clear</button>
+  </div>
+  <p class="desk-dim" id="orderShown"></p>
+  <div class="desk-split">
+    <div class="desk-inventory"><div class="desk-scroll"><table><thead id="deskHeader"></thead><tbody id="deskRows"></tbody></table></div></div>
+    <aside class="desk-detail" id="deskDetail">
+      <div class="detail-top"><h2 id="deskPart"></h2><span class="kicker" id="deskForm"></span></div>
+      <div class="desk-modes"><button data-view="overlay" aria-pressed="true">Cut overlay</button><button data-view="solo">Body</button><button data-view="assembly">Chassis</button><button id="deskZoom">Focus</button><button id="deskExpand" aria-pressed="false">Enlarge</button></div>
+      <div id="profileSVG"></div><div id="deskCAD" hidden></div><div id="showLegend"></div>
+      <div id="orderFacts"></div>
+      <div id="receiveActions" hidden></div>
+      <div class="desk-controls"><label>Part material<select id="partMaterial"></select></label><button id="getOne" class="secondary">Verified DXF</button></div>
+      <div id="orderNotes"></div>
+    </aside>
+  </div>
+  <div class="desk-export"><div><span class="kicker">Exports / one file per profile</span><h2>Package the order</h2><p id="packageSummary"></p></div>
+    <div class="desk-controls"><label>Supplier selection<select id="plan"><option value="split">Split by vendor</option><option value="osh">All OSH Cut options</option><option value="scs">All SendCutSend options</option><option value="common">Shared profiles</option></select></label>
+    <button id="releaseZip" class="primary">Download cut ZIP ↗</button></div>
+    <label class="desk-check"><input type="checkbox" id="heatHold" checked>Hold severe and extreme OSH Cut heat warnings</label>
+    <p id="supplierNote"></p>
+    <div class="desk-controls file-tools"><button class="secondary" id="reviewCSV">Decisions CSV</button><button class="secondary" id="savePacket">Save job ZIP</button><div class="desk-controls" id="jobFiles"></div></div>
+  </div>
+</section>
+<p id="priceRevision" role="status" hidden>Material, holds or allowance differ from the source. Saved prices and PDFs apply to the original job. Requote any changed basket.</p>
+<section id="costPane" hidden></section>
+<details class="desk-help" id="ruleDetails"><summary>4130 stock, limits and assumptions</summary><div id="limits"></div></details>

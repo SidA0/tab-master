@@ -44,8 +44,8 @@ function surface(entities,id) {
   }
   return {type, ...a, radius, minor};
 }
-function lengthScale(entities) {
-  const unit=[...entities.values()].find(s=>s.includes("CONVERSION_BASED_UNIT ( 'INCH'"));
+export function lengthScale(entities) {
+  const unit=[...entities.values()].find(s=>/CONVERSION_BASED_UNIT\s*\(\s*'INCH(?:ES)?'/i.test(s));
   if(unit) return {factor:1,label:'in'};
   const mm=[...entities.values()].some(s=>/SI_UNIT\s*\(\s*\.MILLI\.\s*,\s*\.METRE\./.test(s));
   if(mm) return {factor:1/25.4,label:'in'};
@@ -117,13 +117,13 @@ function bendEvidence(surfaces,wall,scale) {
 function bodyName(s,id,index) {
   return s.match(/MANIFOLD_SOLID_BREP\s*\(\s*'((?:[^']|'')*)'/)?.[1].replace(/''/g,"'")||`Body ${index+1}`;
 }
-export function analyzeStep(source, progress=()=>{}) {
-  const entities=parseEntities(source), {factor:scale,label:units}=lengthScale(entities);
-  const solids=[...entities].filter(([,s])=>s.includes('MANIFOLD_SOLID_BREP'));
+export function analyzeStep(source, progress=()=>{},entities=parseEntities(source),catalog=null) {
+  const {factor:scale,label:units}=lengthScale(entities);
+  const solids=catalog?catalog.map(r=>[r.id,entities.get(r.id)]):[...entities].filter(([,s])=>s.startsWith('MANIFOLD_SOLID_BREP'));
   if(!solids.length)throw Error('No solid bodies found in this STEP file.');
   const rows=[];
   for(let i=0;i<solids.length;i++) {
-    const [id,entry]=solids[i], shell=refs(entry).at(-1), faceIds=shellFaces(entities,shell);
+    const [id,entry]=solids[i], shell=refs(entry)[0], faceIds=shellFaces(entities,shell);
     const surfaces=faceIds.map(fid=>{const face=entities.get(fid)||'';const r=refs(face);return surface(entities,r.at(-1));}).filter(Boolean);
     const tube=tubeCandidate(surfaces,scale), sheet=sheetCandidate(surfaces,scale);
     const bend=sheet&&bendEvidence(surfaces,sheet.wall,scale);
@@ -133,6 +133,15 @@ export function analyzeStep(source, progress=()=>{}) {
     else if(tube && (!sheet||tube.score>=2)) { category='Tube'; thickness=tube.wall; outside=tube.od; confidence=tube.score>=2?'High':'Review'; evidence=`Concentric cylindrical walls (${tube.outerCount} outer, ${tube.innerCount} inner)`; }
     else if(sheet) { category=bend?'Bent sheet metal':'Flat sheet'; thickness=sheet.wall; confidence='High'; evidence=bend||`${sheet.score} parallel face pairs`; }
     rows.push({id,index:i+1,name,category,thickness,outside,confidence,evidence,faces:faceIds.length,planes:surfaces.filter(s=>s.type==='PLANE').length,cylinders:surfaces.filter(s=>s.type==='CYLINDRICAL_SURFACE').length,tori:surfaces.filter(s=>s.type==='TOROIDAL_SURFACE').length});
+    if(catalog){
+      const cs=surfaces.filter(s=>s.type==='CYLINDRICAL_SURFACE'&&s.radius>0),walls=[];
+      for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){
+        const a=cs[i],b=cs[j],t=Math.abs(a.radius-b.radius)*scale;
+        if(t>.01&&Math.abs(dot(a.direction,b.direction))>.99999999&&lineDistance(a,b)*scale<.00001)
+          walls.push({t,radius:Math.min(a.radius,b.radius)*scale});
+      }
+      Object.assign(rows.at(-1),catalog[i],{walls});
+    }
     if(i%10===0)progress(i+1,solids.length);
   }
   return {rows,units,entityCount:entities.size};

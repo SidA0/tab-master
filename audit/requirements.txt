@@ -1,0 +1,7 @@
+cadquery-ocp-novtk==8.0.1.1.0
+ezdxf==1.4.5
+manifold3d==4.0.0
+numpy==2.5.5
+reportlab==5.2.0
+scipy==1.18.1
+shapely==2.2.0

@@ -23,7 +23,7 @@ export function buildAssemblyGeometry(meshes,meshParts){
     const array=mesh?.attributes?.position?.array;
     if(!array?.length)throw Error(`Mesh ${i+1} has no CAD vertices.`);
     const points=[];for(let j=0;j<array.length;j+=3)points.push([array[j],array[j+1],array[j+2]]);
-    return {solidId:meshParts[i].solidId,points};
+    return {solidId:meshParts[i].solidId,context:!!meshParts[i].context,points};
   });
   const mins=[Infinity,Infinity,Infinity],maxs=[-Infinity,-Infinity,-Infinity];
   for(const body of bodies)for(const point of body.points)for(let k=0;k<3;k++){mins[k]=Math.min(mins[k],point[k]);maxs[k]=Math.max(maxs[k],point[k]);}
@@ -36,7 +36,7 @@ export function buildAssemblyGeometry(meshes,meshParts){
     const projected=body.points.map(project),hull=globalThis.LeaderLayout.convexHull(projected.map(p=>p.slice(0,2)));
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const point of body.points)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],point[k]);hi[k]=Math.max(hi[k],point[k]);}
     const mid=lo.map((v,k)=>(v+hi[k])/2);
-    return {solidId:body.solidId,hull,center:project(mid),cadCenter:mid,depth:project(mid)[2]};
+    return {solidId:body.solidId,context:body.context,hull,center:project(mid),cadCenter:mid,depth:project(mid)[2]};
   })};
 }
 export function assemblyDrawingSvg(rows,geometry,sourceName,page=0,selectedId=null){
@@ -54,6 +54,7 @@ export function assemblyDrawingSvg(rows,geometry,sourceName,page=0,selectedId=nu
   if(!layout.complete)throw Error(`Could place only ${layout.callouts.length} of ${items.length} drawing callouts. Choose a smaller set.`);
   const active=new Set(pageRows.map(row=>row.id));
   const shapes=[...geometry.bodies].sort((a,b)=>a.depth-b.depth).map(body=>{
+    if(body.context)return '<polygon points="'+body.hull.map(p=>fixed(p[0])+','+fixed(p[1])).join(' ')+'" fill="#6898ae" fill-opacity=".12" stroke="#598397" stroke-width=".6" pointer-events="none"/>';
     const row=byId.get(body.solidId);if(!row)return '';
     const on=active.has(body.solidId),selected=on&&body.solidId===selectedId;
     const points=body.hull.map(p=>`${fixed(p[0])},${fixed(p[1])}`).join(' ');

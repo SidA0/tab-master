@@ -1,0 +1,172 @@
+[hidden]{display:none!important}
+.desk-skip{position:fixed;left:10px;top:-100px;z-index:99;padding:12px;background:var(--panel)}
+.desk-skip:focus{top:10px}
+#orderDesk{width:min(90%,1360px);max-width:none;margin:0 auto;padding:38px 0 70px;color:var(--ink);font:16px/1.5 "DM Sans",Arial,sans-serif}
+#orderDesk *{box-sizing:border-box}
+#orderDesk :is(h1,h2,h3){font-family:"Space Grotesk",Arial,sans-serif;color:#edf1ee;letter-spacing:-.035em;margin:0;line-height:1.16}
+#orderDesk h1{font-size:clamp(32px,3.4vw,49px);margin:7px 0 9px}
+#orderDesk h2{font-size:23px}
+#orderDesk h3{font-size:18px;margin:20px 0 10px}
+#orderDesk :is(p,small,dt){color:var(--muted);font-size:14px;line-height:1.5}
+#orderDesk p{margin:5px 0}
+#orderDesk .kicker{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--orange);text-transform:uppercase}
+#orderDesk button{font-weight:650;cursor:pointer;line-height:1.3;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 14px;font-size:14px;border-radius:7px;color:var(--ink);background:#1a2d36;border:1px solid #405761;transition:.16s ease}
+#orderDesk button:focus-visible,#orderDesk :is(select,input,a):focus-visible{outline:2px solid #ffc293;outline-offset:2px}
+#orderDesk button:hover:not(:disabled){border-color:var(--orange);color:#ffc293}
+#orderDesk button.primary{background:var(--orange);color:#12212a;border-color:var(--orange)}
+#orderDesk button.primary:hover:not(:disabled){background:#ffc293;color:#12212a}
+#orderDesk button:disabled{opacity:.45;cursor:default}
+#orderDesk .desk-heading button,#orderDesk .desk-settings button,#orderDesk #releaseZip{min-height:48px}
+.desk-heading,.detail-top,.desk-export,.desk-controls,.desk-settings,.material-input>div,#measureFields,.desk-modes,.id-set{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.desk-heading{margin-bottom:23px}
+.desk-controls,.id-set,.material-input>div,#measureFields,.desk-modes{justify-content:flex-start;gap:9px}
+.desk-settings,.desk-blank,.desk-export,.price-box{background:#13232c;border:1px solid var(--line);border-radius:14px;padding:21px}
+.desk-settings,.desk-controls,#measureFields{align-items:flex-end}
+#orderDesk label,.material-input>label{display:grid;gap:6px;font-size:13px;letter-spacing:.01em;font-weight:600;color:#bfced1}
+.material-input>label{margin-bottom:6px}
+#orderDesk :is(select,input:not([type=checkbox])){font-size:14px;min-width:0;width:100%;padding:9px 11px;min-height:40px;background:#0d1c24;border:1px solid #405761;border-radius:7px;color:var(--ink)}
+#orderDesk .desk-settings :is(input,select){min-height:48px}
+#orderDesk #allMaterial{width:auto}
+.desk-source{flex:1;min-width:180px;padding:3px 8px;overflow-wrap:anywhere}
+#orderDesk .desk-source p{margin:1px 0}
+.desk-note:not(:empty){font-size:14px;margin-top:13px;color:var(--green)}
+.desk-note.bad:not(:empty){color:#ffad93}
+.desk-help{font-size:14px;margin:12px 0;color:var(--muted)}
+.desk-help summary,#orderNotes summary{cursor:pointer;color:#d1dedd;padding:6px 0;font-weight:600}
+.desk-help[open]{padding:15px 19px;border:1px solid var(--line);border-radius:10px;background:#10212a}
+.desk-tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:21px 0}
+#orderDesk .desk-tabs button{border:none;background:none;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);min-height:48px;padding:5px 0}
+#orderDesk .desk-tabs [aria-pressed=true]{color:var(--orange);border-color:var(--orange)}
+.desk-blank{display:grid;grid-template-columns:1fr minmax(280px,44%);padding:clamp(21px,3.5vw,50px);gap:24px;align-items:center}
+#orderDesk .desk-blank h2{font-size:30px;margin:10px 0}
+#orderDesk .desk-blank p{font-size:16px;max-width:60ch}
+.desk-blank svg{width:100%;background:#0b171e;border-radius:10px;padding:12px}
+.desk-counts,.price-settings,.price-grid{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:19px}
+#orderDesk .desk-counts button{display:flex;justify-content:space-between;min-height:60px;color:var(--muted);background:var(--panel);border-color:var(--line);gap:8px}
+.desk-counts b{font:600 26px "Space Grotesk",Arial,sans-serif;color:var(--ink)}
+.desk-counts button:last-child b,.held{color:var(--orange)}
+.released{color:var(--green)}
+#orderDesk .search-part{flex:1;min-width:185px}
+#measureFields label{width:88px}
+#orderDesk #orderShown{margin:12px 0}
+.desk-split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(355px,1fr);align-items:start;gap:19px}
+.desk-inventory,.desk-detail{border:1px solid var(--line);border-radius:14px;background:#13232c;overflow:hidden;min-width:0}
+.desk-scroll{overflow:auto;scrollbar-color:#48616d #0e1b23;max-height:760px}
+#orderDesk table{min-width:100%;width:100%;font-size:14px;white-space:nowrap;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#orderDesk :is(th,td){background:transparent;color:var(--ink);text-align:right;font-size:14px;border:0;border-bottom:1px solid var(--line);padding:8px 11px;max-width:none;line-height:1.35;overflow:visible}
+#orderDesk th{position:sticky;top:0;background:#1a2d36;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.045em;font-weight:600;padding:15px 11px;z-index:1}
+#orderDesk :is(th,td):first-child{text-align:left}
+#deskRows tr{cursor:pointer}
+#deskRows tr:hover,#deskRows tr.chosen{background:#1e3541}
+#deskRows tr.chosen{box-shadow:inset 3px 0 var(--orange)}
+#orderDesk #deskRows button{background:transparent;color:var(--orange);border:0;min-height:30px;padding:2px 4px}
+.desk-detail{padding:19px;scroll-margin-top:80px}
+.desk-modes{gap:6px;margin:15px 0 10px}
+#orderDesk .desk-modes button,#orderDesk .id-set button{font-size:13px;padding:8px 11px;min-height:35px}
+#orderDesk .desk-modes button[aria-pressed=true]{color:var(--orange);border-color:#a87753}
+#deskCAD,#profileSVG{height:264px;border-radius:8px;overflow:hidden;background:#0b171e;display:grid;place-items:center;min-width:0}
+#deskCAD canvas,#profileSVG svg{width:100%;height:100%;display:block}
+.no-shape{padding:15px;color:var(--muted)}
+.cut-line{fill:none;stroke:#ffad6c;stroke-width:2.8}
+.shadow-line{fill:none;stroke:#8dd8ff;stroke-width:1.6;stroke-dasharray:5 5}
+.small-face{stroke:none;fill:#274554}
+.large-face{stroke:#849da8;fill:none;stroke-width:1}
+#showLegend{font-size:13px;color:var(--muted);margin:8px 0}
+#orderFacts dl{margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+#orderFacts dl>div{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:5px 0;gap:10px}
+#orderFacts dd{margin:0;text-align:right}
+#orderNotes,.id-set{font-size:14px;margin:13px 0;overflow-wrap:anywhere}
+#orderDesk .body-caption{font-size:13px}
+.desk-export,.price-box{margin:21px 0}
+#orderDesk .desk-check{display:flex;align-items:center;gap:7px;font-size:14px}
+.desk-check input{accent-color:var(--orange);height:18px;width:18px}
+.file-tools{width:100%;border-top:1px solid var(--line);padding-top:14px}
+.price-settings{margin:17px 0;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.price-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.15fr;align-items:center;gap:12px;border-top:1px solid var(--line);padding:18px 0}
+.price-row :is(small,strong),.price-grid strong{display:block}
+.price-row div:not(:first-child) strong,.price-grid strong{color:var(--orange);font-family:"Space Grotesk",Arial,sans-serif;font-size:20px}
+.price-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:20px 0 0}
+.price-grid article{padding:16px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.price-grid strong{margin-top:8px}
+@media(max-width:1050px){
+  .topbar .privacy{display:none}
+  #orderDesk{width:94%}.desk-split{gap:10px}
+}
+@media(max-width:850px){
+  .desk-split,.desk-blank{grid-template-columns:1fr}
+  .desk-inventory .desk-scroll{max-height:350px}
+  .price-row{grid-template-columns:1fr 1fr}
+  .desk-heading{align-items:start}
+  .desk-counts{grid-template-columns:repeat(2,1fr)}
+  .desk-source{flex-basis:100%;order:-1;padding:0}
+  #orderDesk .desk-settings>label{max-width:165px}
+}
+@media(max-width:680px){
+  .topbar{height:auto!important;flex-wrap:wrap;gap:9px;padding:13px 20px!important}
+  .topbar .topright{width:100%;flex-wrap:wrap;gap:14px!important;justify-content:flex-start}
+  .topbar .topright .nav-link,.topbar .topright .studio-home{display:inline-flex;font-size:13px}
+  .topbar .topright #reset{font-size:12px}
+  #orderDesk{width:calc(100% - 40px);padding:24px 0}
+  #orderDesk .desk-tabs{gap:14px}
+  #orderDesk .desk-tabs button{font-size:13px;white-space:normal;text-align:left}
+  .desk-settings,.desk-export,.price-box,.desk-detail{padding:15px}
+  #orderDesk .desk-counts button{padding:9px;font-size:13px}
+  .desk-counts b{font-size:21px}
+  .desk-controls,.desk-heading,.material-input>div{gap:8px}
+  .desk-split{grid-template-columns:minmax(0,1fr)}
+  #orderDesk .desk-modes button{font-size:12px;padding:5px 7px}
+  .desk-modes{gap:5px}
+  .material-input,.search-part{width:100%}
+  #orderDesk #allMaterial{flex:1}
+  .price-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .price-row div:first-child{grid-column:1/-1}
+  #orderDesk table td,#orderDesk table th{padding:7px}
+  #orderDesk .desk-blank p{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#orderDesk *{transition:none!important}}
+
+.work-material{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:14px 0 20px;color:var(--muted);font-size:14px}
+.work-material label{display:grid;gap:6px;color:var(--ink);font-weight:600}
+.work-material span{align-self:end;padding-bottom:9px}
+.work-material select{min-height:42px;border-radius:7px;background:#0d1c24;color:var(--ink);border:1px solid #405761;padding:8px 12px;font-size:14px}
+#orderDesk :is(.cart-note,#priceRevision){color:#ffb47e;font-weight:600}
+#receiveActions{display:grid;gap:10px;padding:12px 0 16px;border-top:1px solid var(--line);font-size:14px}
+#receiveActions summary{cursor:pointer;color:#e9efec;font-weight:650}
+.arrival-list{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;margin:10px 0}
+.arrival-list input[type=number]{max-width:74px}
+#orderDesk #measureFields .desk-check{width:auto;padding:8px}
+.expanded-profile{overflow:hidden}
+.desk-detail.expanded{position:fixed;inset:3vh 4vw;z-index:120;overflow:auto;box-shadow:0 0 0 120vmax #050b10dc}
+.desk-detail.expanded :is(#deskCAD,#profileSVG){height:max(270px,calc(94dvh - 180px))}
+.desk-detail.expanded .desk-modes{position:sticky;background:#13232c;top:-20px;z-index:2;padding:10px 0}
+@media(max-width:680px){
+  #orderDesk .desk-modes{flex-wrap:wrap}
+  #orderDesk .desk-detail{padding:12px}
+  .desk-detail.expanded{inset:1vh 2vw}
+  .desk-detail.expanded .desk-modes{top:-12px}
+  #orderDesk .desk-detail .desk-modes button{padding:6px 8px}
+}
+
+#orderDesk .audit-coverage{padding:7px 15px;border:1px solid var(--line);border-radius:9px;margin-bottom:20px;background:#0d1c24}
+#orderDesk .audit-coverage[open]{padding-bottom:16px}
+.inspection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:11px 14px;margin:12px 0}
+.inspection-grid dd{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums;font-weight:650;margin:0}
+.inspection-links{margin-top:15px}
+#workMain .search,#workMain .search input,#workMain .part-filter select,#workMain #partFilter{background:#101e26;color:#edf1ee;border-color:#405761}
+#workMain .search input{font-size:14px}
+#workMain .search input::placeholder{color:#a7bbc3}
+#workMain .table-tools .filters .chip{font-size:13px;border-radius:6px}
+#workMain .table-wrap td,#workMain .table-wrap th{font-size:13px}
+#workMain .table-wrap td[title]{width:225px;max-width:225px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#workMain .table-wrap td:last-child button{white-space:nowrap}
+#workMain .table-wrap{scrollbar-color:#48616d #0e1b23}
+#workMain .head-actions{flex-wrap:wrap}
+@media(max-width:680px){
+  .work-material{align-items:end}
+  .work-material label{flex:1}
+  #workMain .head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #workMain .head-actions :is(a,button){font-size:13px;padding:10px;width:auto}
+  #workMain .table-wrap td[title]{max-width:144px}
+  .inspection-grid{grid-template-columns:1fr 1fr}
+  .inspection-grid dd{font-size:16px}
+}

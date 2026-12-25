@@ -1,1 +1,15 @@
-{"name":"tab-master","private":true,"type":"module","scripts":{"dev":"node server.js","test":"node test.mjs"},"devDependencies":{"clipper-lib":"^6.4.2"}}
+{
+  "name": "tab-master",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "test": "node test.mjs",
+    "start": "node server.js --audit",
+    "test:order": "node audit/test-order.mjs",
+    "test:preview": "node --max-old-space-size=4608 audit/browser-test.mjs"
+  },
+  "devDependencies": {
+    "clipper-lib": "^6.4.2"
+  }
+}
