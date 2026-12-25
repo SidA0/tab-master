@@ -1,5 +1,5 @@
 // Checked review artifacts, never a shortcut into the laser-only release list.
-import {esc,num,hash,overlay} from './order-model.js';
+import {esc,num,hash,overlay} from './order-model.js?v=unfold-1';
 
 export async function validateUnfold(row,job,zip){
   const u=row.unfold;

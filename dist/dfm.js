@@ -1,5 +1,5 @@
 // Vendor limits in inches, shared by the in-browser workspace and the independent audit.
-import {screenBends} from './bend-dfm.js';
+import {screenBends} from './bend-dfm.js?v=unfold-1';
 export const MATERIALS=['4130 steel','Mild steel','304 stainless','5052 aluminum','Other'];
 export const ROUTES=['Both','SendCutSend','OSH Cut','Hold'];
 export function gauge(table,t) {

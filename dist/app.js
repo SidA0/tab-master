@@ -1,5 +1,5 @@
-import {MATERIALS} from './dfm.js';
-import {setupDesk} from './desk.js';
+import {MATERIALS} from './dfm.js?v=unfold-1';
+import {setupDesk} from './desk.js?v=unfold-1';
 import {createCadViewer} from './viewer.js';
 import {faceDxf,faceSvg} from './flat-face.js';
 import {detectPartType,partTypeEvidence} from './part-type.js';

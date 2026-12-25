@@ -1,9 +1,9 @@
-import {MATERIALS,ROUTES} from './dfm.js';
+import {MATERIALS,ROUTES} from './dfm.js?v=unfold-1';
 import {createCadViewer} from './viewer.js';
-import {pid,num,esc,$,csv,save,hash,preview,decisions,readJob,planCuts,overlay,reviewRecord,restoreReview} from './order-model.js';
+import {pid,num,esc,$,csv,save,hash,preview,decisions,readJob,planCuts,overlay,reviewRecord,restoreReview} from './order-model.js?v=unfold-1';
 import {pricePanel} from './quotes.js';
 import {inspection,localHeat,queueNames,matchesQueue} from './inspection.js';
-import {unfoldOverlay,revisionHTML,refoldScene} from './bend-review.js';
+import {unfoldOverlay,revisionHTML,refoldScene} from './bend-review.js?v=unfold-1';
 
 const htmlList=a=>a.map(s=>'<option>'+esc(s)+'</option>').join('');
 const counts=items=>items.reduce((s,r)=>s+(r.occurrences||1),0);
@@ -23,7 +23,7 @@ function limits(rules){
   }).join('');
 }
 export async function setupDesk(load,syncMaterials){
-  const [panel,rules]=await Promise.all([fetch('order-panel.html').then(r=>r.text()),fetch('stock-4130.json').then(r=>r.json())]);
+  const [panel,rules]=await Promise.all([fetch('order-panel.html?v=unfold-1').then(r=>r.text()),fetch('stock-4130.json?v=unfold-1').then(r=>r.json())]);
   const root=$('orderDesk');
   root.innerHTML=panel;limits(rules);
   let file=null,workspace=null,job=null,sourceZip=null,zip=null,scene=null,native=false;

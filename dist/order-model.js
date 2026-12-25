@@ -1,6 +1,6 @@
-import {evaluate} from './dfm.js';
+import {evaluate} from './dfm.js?v=unfold-1';
 import {offsetFaceHoles} from './flat-face.js';
-import {validateUnfold} from './bend-review.js';
+import {validateUnfold} from './bend-review.js?v=unfold-1';
 
 export const pid=i=>'P'+String(i).padStart(3,'0');
 export const num=(n,d=4)=>Number.isFinite(n)?n.toFixed(d):'—';

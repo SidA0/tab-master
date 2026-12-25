@@ -1,5 +1,5 @@
-import {costTrade} from './dfm.js';
-import {$,esc,csv,save} from './order-model.js';
+import {costTrade} from './dfm.js?v=unfold-1';
+import {$,esc,csv,save} from './order-model.js?v=unfold-1';
 
 const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const scenarios=[
